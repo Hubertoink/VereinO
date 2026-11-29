@@ -2142,6 +2142,7 @@ function AppInner() {
 
           {activePage === 'Einstellungen' && (
             <SettingsView
+              appLogo={appLogo}
               organizationProfile={organizationProfile}
               defaultCols={defaultCols}
               defaultOrder={defaultOrder}

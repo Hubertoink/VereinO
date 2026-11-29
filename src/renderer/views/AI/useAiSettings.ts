@@ -3,7 +3,7 @@ import type { AiMasterDataPermissions } from '../../../../shared/aiMasterDataPol
 import { AI_PROVIDER_CONFIG, type AiModelOption } from '../../../../shared/aiProviders'
 import type { TAiSettingsGetOutput } from '../../../../electron/main/ipc/schemas'
 import type { Notify } from './aiViewTypes'
-import { DEFAULT_AI_SETTINGS, normalizeAiSettings } from './aiSettings'
+import { AI_SETTINGS_CHANGED_EVENT, DEFAULT_AI_SETTINGS, normalizeAiSettings } from './aiSettings'
 
 function connectionConfig(settings: TAiSettingsGetOutput) {
   return [settings.provider, settings.invoiceProfile, settings.textProfile, settings.model, settings.textModel,
@@ -47,6 +47,12 @@ export function useAiSettings(notify: Notify, showSettings: boolean) {
       if (generation === settingsGeneration.current) notify('error', error?.message || String(error))
     }
   }, [notify])
+
+  useEffect(() => {
+    const refresh = () => { void loadSettings() }
+    window.addEventListener(AI_SETTINGS_CHANGED_EVENT, refresh)
+    return () => window.removeEventListener(AI_SETTINGS_CHANGED_EVENT, refresh)
+  }, [loadSettings])
 
   useEffect(() => {
     if (!showSettings) {

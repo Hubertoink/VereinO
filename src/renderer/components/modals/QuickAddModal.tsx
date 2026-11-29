@@ -184,7 +184,6 @@ export default function QuickAddModal({
     const hasTypeSelectionStep = React.useRef(qa.bookingTypeSelected !== undefined).current
     const needsBookingType = qa.bookingTypeSelected === false
     const dateInputRef = React.useRef<HTMLInputElement | null>(null)
-    const tagsInputRef = React.useRef<HTMLInputElement | null>(null)
     const modalRef = React.useRef<HTMLDivElement | null>(null)
     const dragStartRef = React.useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null)
     const [dragOffset, setDragOffset] = React.useState({ x: 0, y: 0 })
@@ -1472,12 +1471,10 @@ export default function QuickAddModal({
                                     </span>
                                 </summary>
                                 <TagsEditor
-                                    label="Tags"
                                     className="booking-tags-editor"
                                     value={(qa as any).tags || []}
                                     onChange={(tags) => setQa({ ...(qa as any), tags } as any)}
                                     tagDefs={tagDefs}
-                                    inputRef={tagsInputRef}
                                 />
                             </details>
                             <details className="booking-details">

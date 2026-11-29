@@ -2,6 +2,8 @@ import { AI_PROVIDER_CONFIG, normalizeProviderModel } from '../../../../shared/a
 import type { TAiSettingsGetOutput } from '../../../../electron/main/ipc/schemas'
 import { DEFAULT_AI_MASTER_DATA_PERMISSIONS, normalizeMasterDataPermissions } from '../../../../shared/aiMasterDataPolicy'
 
+export const AI_SETTINGS_CHANGED_EVENT = 'ai:settings-changed'
+
 export const DEFAULT_AI_SETTINGS: TAiSettingsGetOutput = {
   masterDataCreation: { ...DEFAULT_AI_MASTER_DATA_PERMISSIONS },
   bookingCommentsEnabled: true,

@@ -6,7 +6,7 @@ import path from 'node:path'
 
 let script: string, css: string
 test.beforeAll(async () => {
-  css = (await Promise.all(['src/renderer/styles.css', 'src/renderer/components/finance/managementKpis.css', 'src/renderer/views/Advances/advances.css', 'src/renderer/components/modalHeader.css', 'src/renderer/views/Mitglieder/memberHistory.css', 'src/renderer/views/Mitglieder/memberGroups.css', 'src/renderer/components/compactPopover.css', 'src/renderer/views/invoicesShared/invoiceDetail.css', 'src/renderer/views/reimbursements/reimbursements.css'].map(f => fs.readFile(f, 'utf8')))).join('\n')
+  css = (await Promise.all(['src/renderer/styles.css', 'src/renderer/components/compactBookingFlyout.css', 'src/renderer/components/finance/managementKpis.css', 'src/renderer/views/Advances/advances.css', 'src/renderer/components/modalHeader.css', 'src/renderer/views/Mitglieder/memberHistory.css', 'src/renderer/views/Mitglieder/memberGroups.css', 'src/renderer/components/compactPopover.css', 'src/renderer/views/invoicesShared/invoiceDetail.css', 'src/renderer/views/reimbursements/reimbursements.css'].map(f => fs.readFile(f, 'utf8')))).join('\n')
   script = (await build({ stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
     import React from 'react'
     import { installSelectKeyboardGuard } from './src/renderer/utils/selectKeyboard'
@@ -140,13 +140,32 @@ test('the invitation AI fills only the message, fits the label row and ignores d
   await expect(message).toHaveValue('Bearbeitet')
 })
 
+test('member creation uses compact booking fields in light and dark themes and fits a narrow screen', async ({ page }, info) => {
+  await page.getByRole('button', { name: 'Neu', exact: true }).click()
+  const dialog = page.locator('.member-modal')
+  await expect(dialog.getByRole('heading', { name: 'Mitglied anlegen' })).toBeVisible()
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme }, theme)
+    const name = dialog.locator('#member-name')
+    const label = await dialog.locator('label[for="member-name"]').boundingBox()
+    const input = await name.boundingBox()
+    expect(label!.y + label!.height).toBeLessThanOrEqual(input!.y)
+    await dialog.screenshot({ path: info.outputPath(`mitglied-anlegen-${theme}.png`), animations: 'disabled' })
+  }
+  await page.setViewportSize({ width: 380, height: 640 })
+  await dialog.locator('#member-next-due-date').scrollIntoViewIfNeeded()
+  const body = dialog.locator('.member-modal-body')
+  expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport()
+})
+
 async function checkMemberFinanceHover(page: Page) {
   await page.getByRole('button', { name: 'Neu', exact: true }).click()
   const interval = page.locator('#member-contribution-interval')
   await interval.scrollIntoViewIfNeeded()
   await page.locator('.member-modal-body').evaluate(el => { el.scrollTop = el.scrollHeight })
   await page.mouse.move(0, 0)
-  const bounds = () => page.locator('.member-modal-body .card, .member-finance-grid .input').evaluateAll(elements => elements.map(el => {
+  const bounds = () => page.locator('.member-form-section, .member-finance-grid .input').evaluateAll(elements => elements.map(el => {
     const { x, y, width, height } = el.getBoundingClientRect()
     return { x, y, width, height }
   }))

@@ -17,7 +17,7 @@ jest.mock('../../electron/main/repositories/vouchers', () => ({
   cashBalance: jest.fn(), listVoucherYears: jest.fn(), listVouchersAdvanced: jest.fn(), monthlyVouchers: jest.fn(), summarizeVouchers: jest.fn()
 }))
 
-import { buildAiContext, buildAiInvoiceContext } from '../../electron/main/services/aiContext'
+import { buildAiAgentContext, buildAiContext, buildAiInvoiceContext } from '../../electron/main/services/aiContext'
 import { getSetting } from '../../electron/main/services/settings'
 import { getActiveOrganization } from '../../electron/main/db/database'
 import { listBindings } from '../../electron/main/repositories/bindings'
@@ -182,6 +182,15 @@ describe('AI context organization sources', () => {
 })
 
 describe('AI full-context reports and limits', () => {
+  it('starts chat with organization rules and classification details before loading business records', () => {
+    const context = buildAiAgentContext()
+    expect(context.aiRules).toEqual(rules)
+    expect(context.organization?.profile).toBe('GENERAL')
+    expect(listMembers).not.toHaveBeenCalled()
+    expect(listVouchersAdvanced).not.toHaveBeenCalled()
+    expect(listInvoicesPaged).not.toHaveBeenCalled()
+    expect(summarizeVouchers).not.toHaveBeenCalled()
+  })
   it('reuses current-year summaries while preserving all distinct query filters and payloads', () => {
     const context = buildAiContext()
     expect(summarizeVouchers).toHaveBeenCalledTimes(7)

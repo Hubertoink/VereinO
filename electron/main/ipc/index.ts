@@ -1402,11 +1402,11 @@ export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
   })
   ipcMain.handle('ai.agent.run', async (_e, payload) => {
     const parsed = AiAgentRunInput.parse(payload)
-    const [{ runAiAgent }, { buildAiContext }] = await Promise.all([
+    const [{ runAiAgent }, { buildAiAgentContext, buildAiContext }] = await Promise.all([
       loadAiAgentService(),
       loadAiContextService()
     ])
-    const result = await runAiAgent({ ...parsed, context: buildAiContext() })
+    const result = await runAiAgent({ ...parsed, context: buildAiAgentContext(), readOverview: buildAiContext })
     if (result.toolCalls.some(call => call.ok && ['master_data_create', 'booking_draft_prepare'].includes(call.name))) notifyDataChanged(['tags', 'budgets', 'earmarks', 'parties'])
     return AiAgentRunOutput.parse(result)
   })

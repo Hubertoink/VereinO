@@ -1,8 +1,7 @@
-import type { AiAgentDraft } from './aiAgentTools'
+import type { AiAgentDraft, AiAgentToolResult } from './aiAgentTools'
 import type { ReportAnswer } from '../../../shared/aiReporting'
 import { AiReportAnswerSchema } from '../ipc/schemas/aiReporting'
 import {
-  compactContext,
   createClient,
   createClaudeConversation,
   extractOutputText,
@@ -97,9 +96,10 @@ function eventForPrompt(event: AiAgentEventRow) {
         : event.role === 'system'
           ? 'System'
           : 'Nutzer'
-  const payload =
-    event.payload == null ? '' : `\nPayload: ${JSON.stringify(event.payload).slice(0, 2500)}`
-  return `${label} (${event.kind}): ${event.content || ''}${payload}`.slice(0, 3500)
+  const reports = (event.payload as { reports?: { scope?: unknown }[] } | null)?.reports
+  const scopes = reports?.map(report => report.scope).filter(Boolean)
+  const dates = scopes?.length ? `\nBerichtszeiträume: ${JSON.stringify(scopes)}` : ''
+  return `${label}: ${(event.content || '').slice(0, 1600)}${dates}`
 }
 
 function parseToolArguments(value: unknown) {
@@ -239,20 +239,11 @@ function createMittwaldAgentConversation(client: OpenAI) {
   }
 }
 
-function readJsonResource<T>(resource: any, fallback: T): T {
-  const text = resource?.contents?.find((item: any) => typeof item?.text === 'string')?.text
-  if (!text) return fallback
-  try {
-    return JSON.parse(text) as T
-  } catch {
-    return fallback
-  }
-}
-
 export async function runAiAgent(input: {
   sessionId?: string | null
   prompt: string
   context: AiContext
+  readOverview?: () => AiContext
   uiContext?: unknown
   model?: string | null
   maxSteps?: number
@@ -266,6 +257,9 @@ export async function runAiAgent(input: {
   if (!session.title)
     updateAiAgentSession({ sessionId: session.id, title: input.prompt.slice(0, 80) })
 
+  const history = listAiAgentEvents(session.id, 60)
+    .filter(event => event.role === 'user' || event.role === 'assistant')
+    .slice(-8)
   appendAiAgentEvent(session.id, {
     role: 'user',
     kind: 'message',
@@ -273,31 +267,17 @@ export async function runAiAgent(input: {
     payload: input.uiContext ? { uiContext: input.uiContext } : undefined
   })
 
-  const mcpHost = await VereinoMcpHost.create({ context: input.context, sessionId: session.id })
+  const mcpHost = await VereinoMcpHost.create({ context: input.context, sessionId: session.id, readOverview: input.readOverview })
   try {
     const tools = await mcpHost.listTools()
     const toolByName = new Map(tools.map((tool) => [tool.name, tool]))
-    const contextOverview = readJsonResource(
-      await mcpHost.readResource('vereino://context/overview'),
-      compactContext(input.context)
-    )
-    const history = readJsonResource<AiAgentEventRow[]>(
-      await mcpHost.readResource(`vereino://agent/session/${session.id}/history`),
-      listAiAgentEvents(session.id, 36)
-    )
-    const memory = readJsonResource<any[]>(
-      await mcpHost.readResource('vereino://agent/memory'),
-      listAiAgentMemory({ activeOnly: true, limit: 80 })
-    )
-    const autoRules = readJsonResource<any[]>(
-      await mcpHost.readResource('vereino://agent/auto-rules'),
-      listAiAgentAutoRules({ enabledOnly: true, limit: 80 })
-    )
+    const memory = listAiAgentMemory({ activeOnly: true, limit: 80 })
+    const autoRules = listAiAgentAutoRules({ enabledOnly: true, limit: 80 })
     const instructions = await mcpHost.getAgentInstructions()
     const providerTools = await mcpHost.providerToolDefinitions()
     const prompt = [
       'VereinO-Basiskontext:',
-      JSON.stringify(contextOverview),
+      JSON.stringify(input.context.organization || {}),
       '',
       'Persistentes VereinO-Agent-Memory:',
       JSON.stringify(
@@ -345,7 +325,7 @@ export async function runAiAgent(input: {
     const reports: ReportAnswer[] = []
     const toolCalls: AiAgentToolTrace[] = []
     const completedWriteTools = new Map<string, any>()
-    const completedReadTools = new Map<string, any>()
+    const completedReadTools = new Map<string, AiAgentToolResult>()
     const trace: AiAgentTraceEvent[] = [
       {
         id: `memory-${Date.now()}`,
@@ -377,6 +357,7 @@ export async function runAiAgent(input: {
       if (!calls.length) break
 
       const outputs: AiToolResult[] = []
+      let cachedCalls = 0
       for (const call of calls) {
         const tool = toolByName.get(call.name)
         const args = parseToolArguments(call.arguments)
@@ -395,16 +376,13 @@ export async function runAiAgent(input: {
         const executionKey = `${tool.name}:${stableToolArguments(args)}`
         const completed = isReadOnly ? completedReadTools.get(executionKey) : completedWriteTools.get(executionKey)
         if (completed) {
-          const result = {
-            ...completed,
-            draft: undefined,
-            drafts: undefined,
-            report: undefined,
-            usage: undefined,
-            data: {
-              ...(completed.data && typeof completed.data === 'object' ? completed.data : {}),
-              message: 'Dieser identische Schritt wurde bereits ausgeführt. Verwende das vorhandene Ergebnis und antworte dem Nutzer.'
-            }
+          cachedCalls++
+          const result = isReadOnly ? {
+            ok: true,
+            message: 'Dieser identische Schritt wurde bereits ausgeführt. Nutze das frühere Ergebnis. Fehlen andere Daten, wähle das dafür zuständige Werkzeug.'
+          } : {
+            ...completed, draft: undefined, drafts: undefined, report: undefined, usage: undefined,
+            data: { ...completed.data, message: 'Dieser identische Schritt wurde bereits ausgeführt. Verwende das vorhandene Ergebnis.' }
           }
           outputs.push({
             type: 'function_call_output',
@@ -468,13 +446,14 @@ export async function runAiAgent(input: {
               payload: { kind: draft.kind, autoApproval: draft.autoApproval || null }
             })
           }
+          const modelResult = result.answerText && result.data ? { ...result, answerText: undefined } : result
           outputs.push({
             type: 'function_call_output',
             call_id: call.call_id,
             output: JSON.stringify(result.report ? { ok: result.ok, report: {
               title: result.report.title, summary: result.report.summary, notes: result.report.notes,
               scope: result.report.datasets.finance.scope
-            }, message: 'Die vollständigen Kennzahlen, Diagramme und Quellen werden dem Nutzer bereits angezeigt. Keine erneute Abfrage nötig.' } : result)
+            }, message: 'Die vollständigen Kennzahlen, Diagramme und Quellen werden dem Nutzer bereits angezeigt. Keine erneute Abfrage nötig.' } : modelResult)
           })
           toolCalls.push({
             name: tool.name,
@@ -527,8 +506,18 @@ export async function runAiAgent(input: {
         }
       }
 
-      response = await respond({ ...baseRequest, previous_response_id: response.id, input: outputs })
+      const stalled = cachedCalls === calls.length
+      const nextInput: AiConversationRequest['input'] = [...outputs]
+      if (stalled) nextInput.push({ role: 'user', content: 'Diese Runde hat keine neuen Daten geliefert. Welche Information fehlt für die ursprüngliche Frage? Nutze eine passende Datenquelle oder einen anderen Filter, falls diese Information fehlt. Andernfalls antworte mit den vorliegenden Ergebnissen.' })
+      response = await respond({ ...baseRequest, previous_response_id: response.id, input: nextInput })
       usage = mergeUsage(usage, normalizeUsage(response, model))
+      // A repeat gets feedback and the full catalog. Stop only if, after an entire
+      // round without progress, the model requests those same cached reads again.
+      const nextCalls = responseFunctionCalls(response)
+      if (stalled && nextCalls.length && nextCalls.every((call: { name: string; arguments: unknown }) => {
+        const key = `${call.name}:${stableToolArguments(parseToolArguments(call.arguments))}`
+        return completedReadTools.has(key) || completedWriteTools.has(key)
+      })) break
     }
 
     // A tool call at the step limit has not been executed. Always ask for a final
@@ -536,10 +525,14 @@ export async function runAiAgent(input: {
     if ((!reports.length && !extractOutputText(response)) || responseFunctionCalls(response).length > 0) {
       try {
         const finalPrompt = 'Formuliere jetzt eine knappe, konkrete Antwort für den Nutzer auf Basis der bereits vorliegenden Tool-Ergebnisse. Rufe keine weiteren Tools auf.'
-        const unfinishedCalls: Array<{ type: 'function_call_output'; call_id: string; output: string }> = responseFunctionCalls(response).map((call: { call_id: string }) => ({
-          type: 'function_call_output' as const, call_id: call.call_id,
-          output: JSON.stringify({ ok: false, error: 'Schrittlimit erreicht. Dieser Aufruf wurde nicht ausgeführt. Nutze die bereits vorliegenden Ergebnisse und benenne verbleibende Lücken.' })
-        }))
+        const unfinishedCalls: AiToolResult[] = responseFunctionCalls(response).map((call: { name: string; call_id: string; arguments: unknown }) => {
+          const key = `${call.name}:${stableToolArguments(parseToolArguments(call.arguments))}`
+          const known = completedReadTools.has(key) || completedWriteTools.has(key)
+          const result = known
+            ? { ok: true, message: 'Die Daten zu dieser Abfrage stehen bereits im Verlauf.' }
+            : { ok: false, error: 'Die Werkzeugphase ist beendet. Dieser Aufruf wurde nicht ausgeführt. Benenne verbleibende Lücken.' }
+          return { type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(result) }
+        })
         response = await respond({
           ...baseRequest,
           tool_choice: 'none',
@@ -552,10 +545,12 @@ export async function runAiAgent(input: {
       }
     }
 
-    const answer = extractOutputText(response) || (reports.length ? reports.map(report => report.summary).join('\n\n') : drafts.length
+    const readAnswers = Array.from(completedReadTools.values(), result => result.answerText).filter(Boolean)
+    const factualAnswer = [...reports.map(report => report.summary), ...readAnswers].join('\n\n')
+    const answer = extractOutputText(response) || factualAnswer || (drafts.length
       ? 'Ich habe den passenden Review vorbereitet. Bitte prüfe die Vorschau und bestätige sie bei Bedarf.'
       : toolCalls.length
-        ? 'Die Datenabfragen sind abgeschlossen, aber die KI konnte keine abschließende Auswertung formulieren. Bitte grenze die Frage ein oder versuche es erneut; die einzelnen Ergebnisse stehen im Agentenverlauf.'
+        ? 'Die KI hat auf Basis der Werkzeugaufrufe keine abschließende Antwort geliefert. Die einzelnen Abfragen und ihre Ergebnisse stehen im Agentenverlauf.'
         : 'Ich konnte für diese Anfrage noch keine passenden VereinO-Daten ermitteln.')
     trace.push({
       id: `message-${Date.now()}`,

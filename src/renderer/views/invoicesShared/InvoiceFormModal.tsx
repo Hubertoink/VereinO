@@ -76,7 +76,6 @@ export default function InvoiceFormModal({
   const invoiceNoInputRef = useRef<HTMLInputElement | null>(null)
   const invoiceAmountInputRef = useRef<HTMLInputElement | null>(null)
   const invoiceDescriptionInputRef = useRef<HTMLInputElement | null>(null)
-  const invoiceTagsInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -412,8 +411,13 @@ export default function InvoiceFormModal({
               {(visibleExtras.has('budget') || visibleExtras.has('earmark')) && grossAmountValue > 0 && <small className="helper">Betrag: {grossAmountValue.toFixed(2)} € · Budgets: {totalBudgetAmount.toFixed(2)} € · Zweckbindungen: {totalEarmarkAmount.toFixed(2)} €</small>}
 
               {visibleExtras.has('tags') && <div className="compact-booking-optional-section">
-                <div className="compact-booking-section-title"><strong>Tags</strong><button type="button" onClick={() => toggleExtra('tags')} aria-label="Tags entfernen"><AppIcon icon={IconX} size="inline" /></button></div>
-                <TagsEditor value={form.draft.tags} onChange={(nextTags) => setDraft({ tags: nextTags })} tagDefs={tags} inputRef={invoiceTagsInputRef} />
+                <TagsEditor
+                  label="Tags"
+                  labelAccessory={<button className="compact-booking-remove-row" type="button" onClick={() => toggleExtra('tags')} aria-label="Tags entfernen"><AppIcon icon={IconX} size="inline" /></button>}
+                  value={form.draft.tags}
+                  onChange={(nextTags) => setDraft({ tags: nextTags })}
+                  tagDefs={tags}
+                />
               </div>}
 
               {visibleExtras.has('comment') && <div className="compact-booking-optional-section">

@@ -31,7 +31,7 @@ Jeder Release-Eintrag folgt dem [Keep a Changelog](https://keepachangelog.com/de
 Der Changelog wird zur **Build-Zeit** als JSON eingebettet:
 - Die Datei `CHANGELOG.md` wird vom Vite-Build gelesen und als statischer Import bereitgestellt.
 - Die Komponente `ChangelogModal` in `src/renderer/components/modals/ChangelogModal.tsx` parsed das Markdown und zeigt es im Modal an.
-- Das Modal öffnet sich per Klick auf **„VereinO"** im DevBadge (Version-Toast, rechts unten in den Einstellungen).
+- Das Modal öffnet sich über die Versionsnummer in der Seitenleiste oder über das VereinO-Logo neben „Einstellungen“ und den Eintrag „Changelog“.
 
 ## Wann aktualisieren?
 

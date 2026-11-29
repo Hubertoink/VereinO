@@ -120,3 +120,31 @@ test('shows six intervals and moves the timeline by three in either direction', 
   await back.click()
   await expect(cards.first()).toContainText('2027-04')
 })
+
+test('keeps the contribution header fixed while the dialog body and booking list scroll', async ({ page }, info) => {
+  await page.setViewportSize({ width: 900, height: 580 })
+  await page.evaluate(() => {
+    window.api.payments.availableVouchers = async () => Array.from({ length: 20 }, (_, i) => ({
+      id: i + 1, voucherNo: `2026-${1000 + i}`, date: '2026-11-11', description: 'Mitgliedsbeitrag', available: 10
+    }))
+  })
+  await page.getByRole('button', { name: 'Zahlung zuordnen', exact: true }).click()
+  await expect(page.getByRole('radio')).toHaveCount(20)
+  const dialog = page.locator('.member-contribution-modal')
+  const header = dialog.getByRole('heading', { name: 'Beitragsstatus' })
+  const body = dialog.locator('.compact-booking-popup__content')
+  const list = dialog.locator('.contribution-form .contribution-table-wrap')
+  const headerTop = (await header.boundingBox())!.y
+  for (const area of [list, body]) {
+    expect(await area.evaluate(el => {
+      el.scrollTop = el.scrollHeight
+      return el.scrollTop
+    })).toBeGreaterThan(0)
+    expect(await area.evaluate(el => getComputedStyle(el, '::-webkit-scrollbar-button').display)).toBe('none')
+  }
+  expect((await header.boundingBox())!.y).toBeCloseTo(headerTop)
+  await expect(dialog.getByText('Zahlungshistorie')).toBeInViewport()
+  await body.evaluate(el => { el.scrollTop = 0 })
+  await list.evaluate(el => { el.scrollTop = 0 })
+  await dialog.screenshot({ path: info.outputPath('beitragsstatus.png'), animations: 'disabled' })
+})

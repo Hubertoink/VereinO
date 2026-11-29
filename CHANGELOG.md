@@ -7,6 +7,24 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [5.8.0] - 2026-11-29
+
+### Hinzugefügt
+
+- Im Einrichtungsassistenten kannst du den KI-Anbieter und den API-Schlüssel einrichten oder diesen Schritt überspringen. Über die Schaltfläche neben „Verwaltung“ in den Einstellungen lässt sich der Assistent später erneut öffnen.
+- Das VereinO-Logo neben „Einstellungen“ öffnet Entwicklerkontakt, GitHub-Repository, Website und Changelog. Im Changelog ist die E-Mail-Adresse direkt anklickbar.
+
+### Geändert
+
+- In der Tag-Auswahl erscheint jeder Tag einmal. Verfügbare Tags sind dezent eingefärbt, ausgewählte zeigen ihre volle Farbe. Über das Plus kannst du einen Tag eingeben und beim Tippen passende vorhandene Tags auswählen.
+- „Mitglied anlegen“ verwendet die Formulargestaltung der Buchungserfassung. In „Rechnung erfassen“ findest du die Kamera bei der Dateiauswahl.
+- KI-Chat und Dashboard laden Vereinsdaten gezielt für die jeweilige Frage. Vereinsregeln stehen von Beginn an zur Verfügung. Der Assistent kann Buchungs-Tags nach ihrer Verwendung auswerten und Kategorien oder Sphären getrennt von Budgets abrufen.
+
+### Behoben
+
+- Wiederholt die KI bereits erledigte Abfragen, erkennt VereinO auch den Wechsel zwischen zwei solchen Abfragen. Bleibt die Modellantwort leer, können abgerufene Stammdaten, offene Beiträge und Finanzsummen direkt angezeigt werden.
+- Im Beitragsstatus bleibt die Scrollleiste innerhalb der abgerundeten Dialogecken. Beim Anlegen einer Spendenbescheinigung sind die Infosymbole schon vor dem ersten Mauszeigerkontakt zentriert.
+
 ## [5.7.0] - 2026-11-26
 
 ### Hinzugefügt

@@ -187,11 +187,11 @@ function mcpToolAnnotations(tool: AiAgentTool) {
   }
 }
 
-function createToolsByName(context: AiContext) {
-  return new Map(createAiAgentTools({ context }).map((tool) => [tool.name, tool]))
+function createToolsByName(context: AiContext, readOverview?: () => AiContext) {
+  return new Map(createAiAgentTools({ context, readOverview }).map((tool) => [tool.name, tool]))
 }
 
-function registerVereinoTools(server: McpServer, contextProvider: () => AiContext) {
+function registerVereinoTools(server: McpServer, contextProvider: () => AiContext, readOverview?: () => AiContext) {
   const definitions = createAiAgentTools({ context: contextProvider() })
   for (const tool of definitions) {
     ;(server.registerTool as any)(
@@ -210,7 +210,7 @@ function registerVereinoTools(server: McpServer, contextProvider: () => AiContex
         }
       },
       async (args: unknown) => {
-        const liveTool = createToolsByName(contextProvider()).get(tool.name)
+        const liveTool = createToolsByName(contextProvider(), readOverview).get(tool.name)
         if (!liveTool) {
           const missing = { ok: false, warning: `Unbekanntes Tool: ${tool.name}` }
           return {
@@ -241,6 +241,7 @@ function registerVereinoTools(server: McpServer, contextProvider: () => AiContex
 
 function createVereinoMcpServer(input: {
   contextProvider: () => AiContext
+  readOverview?: () => AiContext
   defaultSessionId?: string | null
 }) {
   const server = new McpServer(
@@ -251,7 +252,7 @@ function createVereinoMcpServer(input: {
     }
   )
 
-  registerVereinoTools(server, input.contextProvider)
+  registerVereinoTools(server, input.contextProvider, input.readOverview)
 
   server.registerResource(
     'vereino_context_overview',
@@ -261,7 +262,7 @@ function createVereinoMcpServer(input: {
       description: 'Kompakter VereinO-Datenkontext fuer den Agenten.',
       mimeType: 'application/json'
     },
-    async (uri) => jsonResource(uri.href, compactContext(input.contextProvider()))
+    async (uri) => jsonResource(uri.href, compactContext((input.readOverview ?? input.contextProvider)()))
   )
 
   server.registerResource(
@@ -350,10 +351,11 @@ export class VereinoMcpHost {
     private readonly client: any
   ) {}
 
-  static async create(input: { context: AiContext; sessionId?: string | null }) {
+  static async create(input: { context: AiContext; sessionId?: string | null; readOverview?: () => AiContext }) {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
     const server = createVereinoMcpServer({
       contextProvider: () => input.context,
+      readOverview: input.readOverview,
       defaultSessionId: input.sessionId || null
     })
     const client = new Client({ name: 'vereino-agent-host', version: '1.0.0' })

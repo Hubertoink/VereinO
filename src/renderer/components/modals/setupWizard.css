@@ -4,7 +4,7 @@
 .setup-wizard .modal-header-bar.modal-header-bar.modal-header-bar { padding: 18px 24px; }
 .setup-wizard .modal-header-bar__icon { background: transparent; }
 .setup-steps { flex-shrink: 0; padding: 18px 24px; border-bottom: 1px solid var(--border); }
-.setup-steps ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.setup-steps ol { list-style: none; padding: 0; margin: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
 .setup-steps button { display: flex; align-items: center; gap: 9px; padding: 0; width: 100%; border: 0; background: transparent; color: var(--text-dim); font: inherit; font-size: var(--type-control); font-weight: 550; text-align: left; cursor: pointer; }
 .setup-steps button:disabled { opacity: 1; cursor: default; }
 .setup-step-number { display: inline-grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 50%; font-size: var(--type-caption); }
@@ -86,6 +86,8 @@
   .setup-wizard-footer > div { flex: 1; }
   .setup-step-icon { display: none; }
   .setup-wizard-footer > .btn.ghost { padding-left: 0; }
+  .setup-steps button > span:last-child { display: none; }
+  .setup-steps button[aria-current='step'] { font-weight: 700; }
 }
 
 .setup-wizard .setup-booking-preview__details > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

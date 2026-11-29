@@ -2820,31 +2820,6 @@ html[data-glass-modals="true"] .ai-page .card:not(.ai-composer-card--followup) {
   margin: 0;
 }
 
-.ai-booking-review-form .ai-review-tags-editor .booking-tags-editor__control {
-  min-height: 40px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.ai-booking-review-form .ai-review-tags-editor > .booking-tags-editor__control > label {
-  position: static;
-  display: block;
-  margin: 0 0 6px;
-  padding: 0;
-  color: color-mix(in oklab, var(--text) 68%, var(--bg) 32%);
-  background: transparent;
-  font-size: var(--type-label);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.ai-booking-review-form .ai-review-tags-editor .tags-editor-input {
-  min-height: 40px;
-  padding: 5px 8px;
-}
-
 .ai-review-assignments {
   display: flex;
   flex-wrap: wrap;

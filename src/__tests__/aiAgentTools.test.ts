@@ -7,6 +7,15 @@ jest.mock('../../electron/main/services/aiReporting', () => ({
 }))
 jest.mock('../../electron/main/db/database', () => ({ getDb: jest.fn(), withTransaction: jest.fn() }))
 jest.mock('../../electron/main/services/settings', () => ({ getSetting: jest.fn() }))
+jest.mock('../../electron/main/repositories/aiAgentSessions', () => ({
+  getOrCreateAiAgentSession: () => ({ id: 'test-chat', title: 'Auswertung' }),
+  appendAiAgentEvent: jest.fn(), listAiAgentEvents: () => [], updateAiAgentSession: jest.fn()
+}))
+jest.mock('../../electron/main/services/ai', () => ({
+  ...jest.requireActual('../../electron/main/services/ai'),
+  getAiSettings: () => ({ provider: 'openai', textModel: 'test-model', defaultReasoningEffort: 'low' }),
+  createClient: () => ({ responses: { create: mockRespond } })
+}))
 
 jest.mock('../../electron/main/repositories/bankTransactions', () => ({
   listBankTransactions: jest.fn(),
@@ -161,6 +170,61 @@ jest.mock('../../electron/main/repositories/vouchers', () => ({
 }))
 
 import { createAiAgentTools } from '../../electron/main/services/aiAgentTools'
+import { VereinoMcpHost } from '../../electron/main/services/aiMcp'
+import { runAiAgent } from '../../electron/main/services/aiAgent'
+
+const mockRespond = jest.fn()
+test.each([
+  ['Welche Tags werden am häufigsten genutzt?', 'master_data_list', {}, 'Testbeitrag (7)'],
+  ['Welche Kategorien sind angelegt?', 'master_data_list', { sections: ['primaryClassifications'] }, 'Testkategorie'],
+  ['Welche Monatsbeiträge sind offen?', 'payments_due', { interval: 'MONTHLY' }, '20,00 € offen'],
+  ['Wie hoch waren die Einnahmen im Januar?', 'reports_summary', { from: '2026-01-01', to: '2026-01-31', type: 'IN' }, '2026-01 · Saldo brutto 120,00 €']
+] as const)('empty model text after real MCP reads still answers "%s"', async (prompt, tool, args, expected) => {
+  if (tool === 'master_data_list' && !('sections' in args)) {
+    jest.requireMock('../../electron/main/repositories/tags').listTags.mockReturnValueOnce([{ name: 'Testbeitrag', usage: 7 }])
+  }
+  const vouchers = jest.requireMock('../../electron/main/repositories/vouchers')
+  if (tool === 'reports_summary') {
+    vouchers.summarizeVouchers.mockReturnValueOnce({ totals: { gross: 120 } })
+    vouchers.monthlyVouchers.mockReturnValueOnce([{ month: '2026-01', gross: 120 }])
+  }
+  const readOverview = jest.fn(() => { throw new Error('unnecessary overview read') })
+  mockRespond.mockReset().mockResolvedValueOnce({ id: 'tools', output: [
+    { type: 'function_call', call_id: 'read', name: tool, arguments: JSON.stringify(args) }
+  ] }).mockResolvedValue({ output_text: '' })
+  const result = await runAiAgent({ prompt, context: {
+    organization: { profile: 'GENERAL' }, primaryClassifications: [{ id: 1, name: 'Testkategorie' }]
+  }, readOverview })
+  expect(readOverview).not.toHaveBeenCalled()
+  expect(result.answer).toContain(expected)
+})
+
+test.each(['GENERAL', 'NONPROFIT'] as const)('the provider can request tag counts and active classifications in one read (%s)', async profile => {
+  const host = await VereinoMcpHost.create({ context: {
+    organization: { profile }, primaryClassifications: [{ id: 1, name: 'Aktiv' }, { id: 2, name: 'Archiviert', isActive: 0 }],
+    budgets: [{ id: 1, label: 'Budget für Sport' }]
+  } })
+  try {
+    const definitions = await host.providerToolDefinitions()
+    expect(definitions.find(tool => tool.name === 'master_data_list')).toMatchObject({
+      description: expect.stringContaining('Journalbuchungen'),
+      parameters: { properties: { sections: { type: 'array', items: { enum: expect.arrayContaining(['budgets', 'tags', 'primaryClassifications']) } } } }
+    })
+    const listTags = jest.requireMock('../../electron/main/repositories/tags').listTags
+    listTags.mockReturnValueOnce([{ name: 'Neu', usage: 0 }, { name: 'Zelt', usage: 2 }, { name: 'Spende', usage: 5 }, { name: 'Bus', usage: 2 }])
+    const { agentResult } = await host.callTool('master_data_list', { sections: ['tags', 'primaryClassifications'] })
+    expect(listTags).toHaveBeenCalledWith({ includeUsage: true })
+    expect(Object.keys(agentResult.data as object).sort()).toEqual(['primaryClassificationLabel', 'primaryClassifications', 'tags'])
+    expect(agentResult.answerText?.split('\n').slice(1)).toEqual([
+      '- Spende (5)', '- Bus (2)', '- Zelt (2)', '- Neu (0)', '',
+      profile === 'GENERAL' ? 'Aktive Kategorien' : 'Aktive Sphären', '- Aktiv'
+    ])
+    expect((await host.callTool('master_data_list', { sections: ['tags'] })).agentResult.answerText).toContain('Keine Einträge.')
+    expect((await host.callTool('master_data_list', { sections: ['budgets', 'earmarks'] })).agentResult.data).toEqual({ budgets: [], earmarks: [] })
+  } finally {
+    await host.close()
+  }
+})
 
 test('the report tool passes the same organization rules to its narrative model', async () => {
   const aiRules = [{ id: 7, name: 'Vorstand', scope: 'ALL', instruction: 'Verwende einfache Sprache.' }] as const

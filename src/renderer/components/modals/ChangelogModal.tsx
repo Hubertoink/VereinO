@@ -1,4 +1,5 @@
 import ModalHeader from '../ModalHeader'
+import { DeveloperCredit } from '../DeveloperCredit'
 import React, { useMemo } from 'react'
 import { IconDownload } from '@tabler/icons-react'
 import { useUpdateNotice } from '../../context/UpdateNoticeContext'
@@ -61,7 +62,7 @@ export function ChangelogModal({ onClose, appVersion }: ChangelogModalProps): Re
   const { version: updateVersion, openUpdate } = useUpdateNotice()
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="modal-overlay" onClick={onClose} role="dialog" aria-label="Changelog" aria-modal="true">
       <div
         className="modal changelog-modal"
         onClick={(e) => e.stopPropagation()}
@@ -69,6 +70,7 @@ export function ChangelogModal({ onClose, appVersion }: ChangelogModalProps): Re
         {/* Header */}
         <ModalHeader
           className="modal-header"
+          subtitle={<DeveloperCredit />}
           title={<>📋 Changelog {appVersion && <span className={`changelog-version-badge${updateVersion ? ' changelog-version-badge--update' : ''}`}>v{appVersion}</span>}</>}
           actions={updateVersion && openUpdate && <button type="button" className="btn primary changelog-update-button"
             title={`VereinO ${updateVersion} ist verfügbar – Update öffnen`}
@@ -77,7 +79,6 @@ export function ChangelogModal({ onClose, appVersion }: ChangelogModalProps): Re
           </button>}
           onClose={onClose}
           closeLabel="Schließen"
-          closeOnEscape={false}
         />
 
         {/* Content */}

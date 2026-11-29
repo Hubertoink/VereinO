@@ -95,7 +95,7 @@ export default function MemberContributionDialog({ memberId, name, memberNo, onC
     setTimelineOffset(offset => offset + 3)
   }
   return <BookingPopupFrame title="Beitragsstatus" titleId={`member-contribution-${memberId}`} subtitle={`${name}${memberNo ? ` (${memberNo})` : ''} · Eintritt: ${displayDate(status?.joinDate)} · Letzte Zahlung: ${displayDate(status?.lastDate)}`}
-    onClose={() => { if (!busy) onClose() }} variant="compact" anchorToTrigger={false} className="fee-modal standard-floating-modal member-contribution-modal">
+    onClose={() => { if (!busy) onClose() }} variant="compact" anchorToTrigger={false} className="standard-floating-modal member-contribution-modal">
     <div className="contribution-panel">
       {error && <p role="alert" className="contribution-error">{error}</p>}
       {!status ? <p role="status">Beiträge werden geladen …</p> : <>

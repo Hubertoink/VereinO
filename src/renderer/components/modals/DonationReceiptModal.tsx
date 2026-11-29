@@ -321,43 +321,53 @@ export default function DonationReceiptModal({ notify, defaults, initialDraft, o
             <h3 className="donations-section-title"><span>3</span>Verwendung / steuerbegünstigter Zweck</h3>
             <div className="helper">Die Angaben spiegeln den steuerbegünstigten Zweck und den Nachweis der Gemeinnützigkeit gemäß Anlage 3 wider.</div>
             <div className="donations-checks-grid donations-checks-grid-2col">
-              <label className="donations-check donations-check-box">
-                <input type="checkbox" checked={draft.waiverReimbursement} onChange={(e) => update('waiverReimbursement', e.target.checked)} />
-                <span>Verzicht auf Aufwendungserstattung</span>
-                <button type="button" className="donations-info-btn" onClick={(e) => { e.preventDefault(); setInfoModal('waiverReimbursement') }} aria-label="Info: Verzicht auf Aufwendungserstattung">
+              <div className="donations-check-box">
+                <label className="donations-check">
+                  <input type="checkbox" checked={draft.waiverReimbursement} onChange={(e) => update('waiverReimbursement', e.target.checked)} />
+                  <span>Verzicht auf Aufwendungserstattung</span>
+                </label>
+                <button type="button" className="donations-info-btn" onClick={() => setInfoModal('waiverReimbursement')} aria-label="Info: Verzicht auf Aufwendungserstattung">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
                 </button>
-              </label>
-              <label className="donations-check donations-check-box">
-                <input type="checkbox" checked={draft.taxExemptionConfirmed} onChange={(e) => update('taxExemptionConfirmed', e.target.checked)} />
-                <span>Freistellungsbescheid / Anlage zum Körperschaftsteuerbescheid verwenden</span>
-                <button type="button" className="donations-info-btn" onClick={(e) => { e.preventDefault(); setInfoModal('taxExemptionConfirmed') }} aria-label="Info: Freistellungsbescheid">
+              </div>
+              <div className="donations-check-box">
+                <label className="donations-check">
+                  <input type="checkbox" checked={draft.taxExemptionConfirmed} onChange={(e) => update('taxExemptionConfirmed', e.target.checked)} />
+                  <span>Freistellungsbescheid / Anlage zum Körperschaftsteuerbescheid verwenden</span>
+                </label>
+                <button type="button" className="donations-info-btn" onClick={() => setInfoModal('taxExemptionConfirmed')} aria-label="Info: Freistellungsbescheid">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
                 </button>
-              </label>
-              <label className="donations-check donations-check-box">
-                <input type="checkbox" checked={draft.statuteRequirementsConfirmed} onChange={(e) => update('statuteRequirementsConfirmed', e.target.checked)} />
-                <span>Feststellung der satzungsmäßigen Voraussetzungen nach § 60a AO verwenden</span>
-                <button type="button" className="donations-info-btn" onClick={(e) => { e.preventDefault(); setInfoModal('statuteRequirementsConfirmed') }} aria-label="Info: § 60a AO">
+              </div>
+              <div className="donations-check-box">
+                <label className="donations-check">
+                  <input type="checkbox" checked={draft.statuteRequirementsConfirmed} onChange={(e) => update('statuteRequirementsConfirmed', e.target.checked)} />
+                  <span>Feststellung der satzungsmäßigen Voraussetzungen nach § 60a AO verwenden</span>
+                </label>
+                <button type="button" className="donations-info-btn" onClick={() => setInfoModal('statuteRequirementsConfirmed')} aria-label="Info: § 60a AO">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
                 </button>
-              </label>
-              <label className="donations-check donations-check-box">
-                <input type="checkbox" checked={draft.directUse} onChange={(e) => update('directUse', e.target.checked)} />
-                <span>Unmittelbar für den angegebenen steuerbegünstigten Zweck verwendet</span>
-                <button type="button" className="donations-info-btn" onClick={(e) => { e.preventDefault(); setInfoModal('directUse') }} aria-label="Info: Unmittelbare Verwendung">
+              </div>
+              <div className="donations-check-box">
+                <label className="donations-check">
+                  <input type="checkbox" checked={draft.directUse} onChange={(e) => update('directUse', e.target.checked)} />
+                  <span>Unmittelbar für den angegebenen steuerbegünstigten Zweck verwendet</span>
+                </label>
+                <button type="button" className="donations-info-btn" onClick={() => setInfoModal('directUse')} aria-label="Info: Unmittelbare Verwendung">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
                 </button>
-              </label>
+              </div>
             </div>
             <div className="donations-checks-grid">
-              <label className="donations-check donations-check-box">
-                <input type="checkbox" checked={draft.noMembershipContribution} onChange={(e) => update('noMembershipContribution', e.target.checked)} />
-                <span>Kein ausgeschlossener Mitgliedsbeitrag nach § 10b Abs. 1 EStG</span>
-                <button type="button" className="donations-info-btn" onClick={(e) => { e.preventDefault(); setInfoModal('noMembershipContribution') }} aria-label="Info: Kein Mitgliedsbeitrag">
+              <div className="donations-check-box">
+                <label className="donations-check">
+                  <input type="checkbox" checked={draft.noMembershipContribution} onChange={(e) => update('noMembershipContribution', e.target.checked)} />
+                  <span>Kein ausgeschlossener Mitgliedsbeitrag nach § 10b Abs. 1 EStG</span>
+                </label>
+                <button type="button" className="donations-info-btn" onClick={() => setInfoModal('noMembershipContribution')} aria-label="Info: Kein Mitgliedsbeitrag">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
                 </button>
-              </label>
+              </div>
             </div>
 
             {infoModal && verwendungInfos[infoModal] && createPortal(

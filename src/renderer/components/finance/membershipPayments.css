@@ -32,7 +32,23 @@
 .contribution-form { border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
 .contribution-error { color: var(--danger); }
 .contribution-history-actions { display: flex; gap: 5px; flex-wrap: wrap; }
-.member-contribution-modal { width: min(780px, calc(100vw - 32px)) !important; }
+.modal.compact-booking-popup.member-contribution-modal {
+  width: min(780px, calc(100vw - 32px));
+  overflow: hidden;
+}
 .member-contribution-modal .compact-booking-popup__content { overflow-y: auto; min-height: 0; padding: 0; overscroll-behavior: contain; }
+.member-contribution-modal :is(.compact-booking-popup__content, .contribution-table-wrap) {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+.member-contribution-modal :is(.compact-booking-popup__content, .contribution-table-wrap)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.member-contribution-modal :is(.compact-booking-popup__content, .contribution-table-wrap)::-webkit-scrollbar-button { display: none; }
+.member-contribution-modal :is(.compact-booking-popup__content, .contribution-table-wrap)::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 5px;
+}
 .contribution-allocation details > summary { cursor: pointer; font-size: var(--type-caption); color: var(--text-dim); }
 .contribution-allocation details[open] > summary { margin-bottom: 10px; }

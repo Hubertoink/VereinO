@@ -178,9 +178,7 @@ export function buildAiInvoiceContext(): AiContext {
   }
 }
 
-export function buildAiContext(): AiContext {
-  const today = new Date().toISOString().slice(0, 10)
-  const currentYear = Number(today.slice(0, 4))
+export function buildAiAgentContext() {
   const definition = getOrganizationProfileDefinition()
   const profile = definition.profile
   const primaryClassifications = listPrimaryClassificationValues().map(compactPrimaryClassificationForAi)
@@ -197,12 +195,18 @@ export function buildAiContext(): AiContext {
       return undefined
     }
   })()
+  return { organization, primaryClassifications, aiRules: listAiKnowledgeRules({ enabledOnly: true }),
+    generatedAt: new Date().toISOString().slice(0, 10) }
+}
+
+export function buildAiContext(): AiContext {
+  const { organization, primaryClassifications, aiRules, generatedAt: today } = buildAiAgentContext()
+  const currentYear = Number(today.slice(0, 4))
   const paymentAccounts = listPaymentAccounts({ activeOnly: true }) || []
   const budgets = listBudgets({ includeArchived: true }) || []
   const earmarks = listBindings({}) || []
   const tags = listTags({ includeUsage: true }) || []
   const parties = listParties({ activeOnly: true, limit: 500 }) || []
-  const aiRules = listAiKnowledgeRules({ enabledOnly: true })
   const members = listMembers({ status: 'ALL', limit: 2000, sortBy: 'name', sort: 'ASC' } as any)
   const memberStatusCounts = members.rows.reduce<Record<string, number>>((acc, member: any) => {
     acc[member.status] = (acc[member.status] || 0) + 1

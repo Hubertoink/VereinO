@@ -119,6 +119,7 @@ export interface PaymentAccount {
 // ============================================================================
 
 export interface SettingsProps {
+  appLogo: string
   organizationProfile: OrganizationProfile
   // Table Configuration
   defaultCols: Record<ColKey, boolean>

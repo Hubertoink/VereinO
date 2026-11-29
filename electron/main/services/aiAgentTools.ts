@@ -39,6 +39,8 @@ export type AiAgentDraft = {
 export type AiAgentToolResult = {
   ok: boolean
   data?: unknown
+  /** Complete, user-visible answer from a read tool, also usable if the model returns no text. */
+  answerText?: string
   draft?: AiAgentDraft
   drafts?: AiAgentDraft[]
   warning?: string
@@ -54,9 +56,13 @@ export type AiAgentTool = {
   run: (args: unknown) => Promise<AiAgentToolResult> | AiAgentToolResult
 }
 
+const masterDataSections = ['paymentAccounts', 'primaryClassifications', 'parties', 'tags', 'budgets', 'earmarks', 'recurringBookings'] as const
+
 function roundMoney(value: unknown) {
   return Math.round(Number(value || 0) * 100) / 100
 }
+
+const euro = (value: unknown) => `${roundMoney(value).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
 
 function limitNumber(value: unknown, fallback: number, max: number) {
   const parsed = Number(value)
@@ -478,7 +484,6 @@ function reportSummaryData(args: AgentReportExportInput) {
 async function exportAgentReportPdf(args: AgentReportExportInput, rows: any[], filePath: string) {
   const data = reportSummaryData(args)
   const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[char])
-  const euro = (value: unknown) => `${roundMoney(value).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
   const topRows = rows.slice(0, 80)
   const includeKpis = args.includeKpis !== false
   const includeCharts = args.includeCharts !== false
@@ -597,13 +602,11 @@ async function exportAgentReport(args: AgentReportExportInput) {
   }
 }
 
-export function createAiAgentTools(input: { context: AiContext }): AiAgentTool[] {
+export function createAiAgentTools(input: { context: AiContext; readOverview?: () => AiContext }): AiAgentTool[] {
   const isGeneralOrganization = input.context.organization?.profile === 'GENERAL'
-  const activeCategoryIds = new Set(
-    (input.context.primaryClassifications || [])
-      .filter((value) => value.isActive !== false && value.isActive !== 0)
-      .map((value) => Number(value.id))
-  )
+  const activeClassifications = (input.context.primaryClassifications || [])
+    .filter(value => value.isActive !== false && value.isActive !== 0)
+  const activeCategoryIds = new Set(activeClassifications.map(value => Number(value.id)))
   const categoryName = (id?: number | null) =>
     input.context.primaryClassifications?.find((value) => Number(value.id) === Number(id))?.name || null
   const requireValidCategory = (id?: number | null) => {
@@ -628,40 +631,58 @@ export function createAiAgentTools(input: { context: AiContext }): AiAgentTool[]
     },
     {
       name: 'vereino_context_overview',
-      description: 'Liefert eine kompakte Übersicht über Verein, Stammdaten, aktuelle Kennzahlen, Konten, Tags, Budgets, Mitglieder-, Rechnungs- und Dauerbuchungsstatus.',
+      description: 'Überblick über den aktuellen Organisationskontext mit Kennzahlen und Status aus mehreren Vereinsbereichen. Für vollständige Stammdatenlisten steht master_data_list zur Verfügung.',
       readOnly: true,
       parameters: toolParameters({}),
       run: () => ({
         ok: true,
-        data: { ...input.context, masterDataCreation: getAiMasterDataPermissions() }
+        data: { ...(input.readOverview?.() ?? input.context), masterDataCreation: getAiMasterDataPermissions() }
       })
     },
     {
       name: 'master_data_list',
-      description: 'Listet aktive Zahlungskonten, Geschäftspartner, Tags, Budgets, Zweckbindungen und Dauerbuchungen für genaue ID-Zuordnungen.',
+      description: 'Liest aktuelle Stammdaten der Organisation. Frei kombinierbare Listen: aktive Zahlungskonten, aktive Kategorien bzw. Sphären (primaryClassifications), Geschäftspartner, Buchungs-Tags, Finanzbudgets, Zweckbindungen und Dauerbuchungen. Bei Tags zählt usage die zugeordneten Journalbuchungen über alle Zeiträume, einschließlich 0, sortiert nach Häufigkeit.',
       readOnly: true,
       parameters: toolParameters({
+        sections: { type: 'array', items: { type: 'string', enum: masterDataSections }, description: 'Gewünschte Datenbereiche. Nur diese Listen werden abgerufen. Ohne Auswahl werden alle geliefert.' },
         includeArchived: { type: 'boolean', description: 'Archivierte Budgets und inaktive Zweckbindungen einbeziehen.' }
       }),
-      run: (rawArgs) => {
-        const args = parseArgs(z.object({ includeArchived: z.boolean().optional() }), rawArgs)
-        return {
-          ok: true,
-          data: {
-            paymentAccounts: listPaymentAccounts({ activeOnly: true } as any),
-            primaryClassifications: (input.context.primaryClassifications || []).filter(value => activeCategoryIds.has(Number(value.id))),
-            parties: listParties({ activeOnly: true, limit: 200 } as any),
-            tags: listTags({ includeUsage: true } as any),
-            budgets: listBudgets({ includeArchived: !!args.includeArchived } as any),
-            earmarks: listBindings({ activeOnly: !args.includeArchived } as any),
-            recurringBookings: listRecurringBookings({})
-          }
+      run: rawArgs => {
+        const args = parseArgs(z.object({
+          sections: z.array(z.enum(masterDataSections)).min(1).optional(),
+          includeArchived: z.boolean().optional()
+        }), rawArgs)
+        const sources = {
+          paymentAccounts: { label: 'Aktive Zahlungskonten', read: () => listPaymentAccounts({ activeOnly: true }) },
+          primaryClassifications: { label: isGeneralOrganization ? 'Aktive Kategorien' : 'Aktive Sphären', read: () => activeClassifications },
+          parties: { label: 'Aktive Geschäftspartner (bis zu 200)', read: () => listParties({ activeOnly: true, limit: 200 }) },
+          tags: { label: 'Tags nach Anzahl zugeordneter Buchungen (gesamter Zeitraum)', read: () => listTags({ includeUsage: true })
+            .sort((a, b) => b.usage - a.usage || a.name.localeCompare(b.name, 'de')) },
+          budgets: { label: 'Budgets', read: () => listBudgets({ includeArchived: !!args.includeArchived }) },
+          earmarks: { label: 'Zweckbindungen', read: () => listBindings({ activeOnly: !args.includeArchived }) },
+          recurringBookings: { label: 'Dauerbuchungen', read: () => listRecurringBookings({}) }
         }
+        const data: Record<string, unknown> = {}
+        const summaries: string[] = []
+        for (const section of new Set(args.sections ?? masterDataSections)) {
+          const { label, read } = sources[section]
+          const rows = read()
+          data[section] = rows
+          if (section === 'primaryClassifications') data.primaryClassificationLabel = label
+          const visibleRows = args.sections ? rows : rows.slice(0, 5)
+          const entries = visibleRows.map((row: { name?: string; usage?: number }) => {
+            if (section === 'tags') return `- ${row.name} (${row.usage})`
+            return `- ${section === 'budgets' ? budgetLabel(row) : row.name}`
+          })
+          if (visibleRows.length < rows.length) entries.push(`… und ${rows.length - visibleRows.length} weitere.`)
+          summaries.push([label, ...(entries.length ? entries : ['Keine Einträge.'])].join('\n'))
+        }
+        return { ok: true, data, answerText: summaries.join('\n\n') || undefined }
       }
     },
     {
       name: 'memory_list',
-      description: 'Liest persistentes VereinO-Agent-Gedächtnis, z.B. Vereinslogik, Standardkonten, wiederkehrende Zuordnungen und Nutzerpräferenzen.',
+      description: 'Liest gespeicherte Vereinsregeln, Merksätze und Nutzerpräferenzen als Kontext für die Aufgabe. Liefert die hinterlegten Anweisungen. Aktuelle Datensätze und gezählte Vorgänge liefern die jeweiligen Datenwerkzeuge.',
       readOnly: true,
       parameters: toolParameters({
         scope: { type: ['string', 'null'], enum: ['ORG', 'USER', 'SESSION', null] },
@@ -750,7 +771,7 @@ export function createAiAgentTools(input: { context: AiContext }): AiAgentTool[]
     },
     {
       name: 'vouchers_search',
-      description: 'Sucht Buchungen im Journal nach Zeitraum, Text, Art, Sphäre, Zahlungskonto oder Tag.',
+      description: 'Findet einzelne Journalbuchungen nach Zeitraum, Text, Art, Kategorie/Sphäre, Zahlungskonto oder Tag und liefert passende Buchungszeilen.',
       readOnly: true,
       parameters: toolParameters({
         from: nullableString,
@@ -890,7 +911,7 @@ export function createAiAgentTools(input: { context: AiContext }): AiAgentTool[]
           limit: z.number().optional()
         }), rawArgs)
         const intervals = args.interval ? [args.interval] : ['MONTHLY', 'QUARTERLY', 'YEARLY'] as const
-        const rows = intervals.flatMap((interval) => {
+        const matches = intervals.flatMap((interval) => {
           const result = mp.listDue({
             interval,
             periodKey: args.periodKey || undefined,
@@ -899,11 +920,16 @@ export function createAiAgentTools(input: { context: AiContext }): AiAgentTool[]
             dueThroughToday: !args.periodKey
           } as any)
           return result.rows || []
-        }).slice(0, limitNumber(args.limit, 120, 300))
+        })
+        const rows = matches.slice(0, limitNumber(args.limit, 120, 300))
+        const remaining = matches.reduce((cents, period) => cents + Math.round(period.amount * 100), 0) / 100
+        const scope = [args.periodKey || 'bis heute', args.interval, args.memberId ? `Mitglied #${args.memberId}` : null].filter(Boolean).join(' · ')
         return {
           ok: true,
+          answerText: `${scope}: ${matches.length} ${args.includePaid ? 'Beitragsperioden' : 'offene Beitragsperioden'}, insgesamt ${euro(remaining)} offen.`,
           data: {
             summary: mp.dueSummary(),
+            filtered: { scope, periodCount: matches.length, remainingAmount: remaining, returnedRows: rows.length },
             rows
           }
         }
@@ -1670,11 +1696,16 @@ export function createAiAgentTools(input: { context: AiContext }): AiAgentTool[]
           type: z.enum(['IN', 'OUT']).nullable().optional()
         }), rawArgs)
         const filters = { from: args.from, to: args.to, type: args.type || undefined } as any
+        const summary = summarizeVouchers(filters)
+        const monthly = monthlyVouchers(filters)
+        const kind = args.type === 'IN' ? 'Einnahmen' : args.type === 'OUT' ? 'Ausgaben' : 'Buchungen'
         return {
           ok: true,
+          answerText: [`${kind} vom ${args.from} bis ${args.to} · Bruttosumme ${euro(summary.totals.gross)}`,
+            ...monthly.map(row => `- ${row.month} · Saldo brutto ${euro(row.gross)}`)].join('\n'),
           data: {
-            summary: summarizeVouchers(filters),
-            monthly: monthlyVouchers(filters),
+            summary,
+            monthly,
             cashBalance: cashBalance({ to: args.to } as any)
           }
         }

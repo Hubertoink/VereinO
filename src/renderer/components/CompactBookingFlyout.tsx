@@ -746,8 +746,13 @@ export default function CompactBookingFlyout({
 
           {visibleSections.has('tags') && (
             <div className="compact-booking-optional-section">
-              <div className="compact-booking-section-title"><strong>Tags</strong><button type="button" onClick={() => removeSection('tags')} aria-label="Tag-Feld entfernen">×</button></div>
-              <TagsEditor value={qa.tags || []} onChange={(tags) => patchQa({ tags })} tagDefs={tagDefs} />
+              <TagsEditor
+                label="Tags"
+                labelAccessory={<button className="compact-booking-remove-row" type="button" onClick={() => removeSection('tags')} aria-label="Tag-Feld entfernen">×</button>}
+                value={qa.tags || []}
+                onChange={(tags) => patchQa({ tags })}
+                tagDefs={tagDefs}
+              />
             </div>
           )}
 

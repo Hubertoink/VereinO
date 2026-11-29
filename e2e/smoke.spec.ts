@@ -234,6 +234,32 @@ test('starts the real Electron app with its preload bridge', async () => {
   await expect(page.getByRole('button', { name: 'Einreichungen', exact: true })).toHaveCount(0)
 })
 
+test('setup activates a provider in the running AI view', async () => {
+  await page.evaluate(async () => {
+    const { value } = await window.api.settings.get<string[]>({ key: 'ui.visibleNavItems' })
+    await window.api.settings.set({ key: 'ui.visibleNavItems', value: [...(value || []), 'KI', 'Einstellungen'] })
+  })
+  await page.reload()
+  const ai = page.getByRole('button', { name: 'KI', exact: true })
+  await ai.click()
+  await expect(page.getByRole('button', { name: 'KI-Einstellungen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Einstellungen', exact: true }).click()
+  await page.getByRole('button', { name: 'Einrichtungsassistent', exact: true }).click()
+  const wizard = page.locator('.setup-wizard')
+  const next = wizard.getByRole('button', { name: 'Weiter', exact: true })
+  for (let step = 0; step < 4; step++) await next.click()
+  await wizard.getByLabel('KI-Anbieter').selectOption('anthropic')
+  await wizard.getByLabel('API-Schlüssel', { exact: true }).fill('local-ui-test-key')
+  await next.click()
+  await wizard.getByRole('button', { name: 'VereinO starten' }).click()
+  await expect(wizard).toHaveCount(0)
+  const settings = await page.evaluate(() => window.api.ai.settings.get())
+  expect(settings).toMatchObject({ provider: 'anthropic', hasApiKey: true })
+  await ai.click()
+  await page.getByRole('button', { name: 'KI-Einstellungen' }).click()
+  await expect(page.getByRole('dialog', { name: 'KI-Einstellungen' }).getByRole('button', { name: 'Verbindung testen' })).toBeEnabled()
+})
+
 test('starts a fresh AI conversation after restarting the app', async () => {
   await page.evaluate(async () => {
     const { value } = await window.api.settings.get<string[]>({ key: 'ui.visibleNavItems' })
@@ -669,8 +695,10 @@ test('presents the optimized booking workflow', async () => {
 
   const tagDetails = dialog.locator('.booking-details').first()
   await tagDetails.locator('summary').click()
+  await dialog.getByRole('button', { name: 'Tag suchen oder anlegen' }).click()
   await dialog.getByRole('textbox', { name: 'Neuen Tag hinzufügen' }).fill('Testtag')
   await dialog.getByRole('textbox', { name: 'Neuen Tag hinzufügen' }).press('Enter')
+  await expect(tagDetails.locator('.booking-tag-summary')).toBeHidden()
   await tagDetails.locator('summary').click()
   await expect(tagDetails.locator('.booking-tag-count')).toHaveText('1')
   await expect(tagDetails.locator('.booking-tag-summary__badge')).toHaveText('Testtag')

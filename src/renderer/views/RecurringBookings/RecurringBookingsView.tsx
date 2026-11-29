@@ -415,8 +415,13 @@ function RecurringBookingModal({
             </div>}
 
             {visibleExtras.has('tags') && <div className="compact-booking-optional-section">
-              <div className="compact-booking-section-title"><strong>Tags</strong><button type="button" onClick={() => toggleExtra('tags')} aria-label="Tags entfernen">×</button></div>
-              <TagsEditor value={draft.tags} onChange={(tags) => setDraft({ ...draft, tags })} tagDefs={tagDefs} />
+              <TagsEditor
+                label="Tags"
+                labelAccessory={<button className="compact-booking-remove-row" type="button" onClick={() => toggleExtra('tags')} aria-label="Tags entfernen">×</button>}
+                value={draft.tags}
+                onChange={(tags) => setDraft({ ...draft, tags })}
+                tagDefs={tagDefs}
+              />
             </div>}
 
             {visibleExtras.has('comment') && <div className="compact-booking-optional-section">

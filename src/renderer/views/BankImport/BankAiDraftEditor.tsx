@@ -89,8 +89,14 @@ export default function BankAiDraftEditor({ candidate, editable, commentsEnabled
           </div>
         })}
         {visible.has('tags') && <div className="compact-booking-optional-section">
-          <div className="compact-booking-section-title"><strong>Tags</strong><button type="button" disabled={!editable} onClick={() => removeSection('tags')} aria-label="Tag-Feld entfernen">×</button></div>
-          <TagsEditor value={candidate.tags || []} onChange={tags => onChange({ tags })} tagDefs={tagDefs} disabled={!editable} />
+          <TagsEditor
+            label="Tags"
+            labelAccessory={<button className="compact-booking-remove-row" type="button" disabled={!editable} onClick={() => removeSection('tags')} aria-label="Tag-Feld entfernen">×</button>}
+            value={candidate.tags || []}
+            onChange={tags => onChange({ tags })}
+            tagDefs={tagDefs}
+            disabled={!editable}
+          />
         </div>}
         {commentsEnabled && visible.has('note') && <div className="compact-booking-optional-section">
           <div className="compact-booking-section-title"><strong>Kommentar</strong><button type="button" disabled={!editable} onClick={() => removeSection('note')} aria-label="Kommentar-Feld entfernen">×</button></div>

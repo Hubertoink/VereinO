@@ -156,6 +156,24 @@
   background: transparent;
 }
 
+.settings-clusters > .settings-setup-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  margin-inline-start: 12px;
+  min-height: 34px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--text);
+}
+.settings-setup-button svg { color: var(--accent); }
+.settings-clusters > .settings-setup-button:hover { border-color: var(--accent); }
+@media (max-width: 700px) {
+  .settings-nav-shell .settings-clusters { flex-wrap: wrap; }
+  .settings-clusters > .settings-setup-button { margin-inline-start: 0; }
+}
+
 .settings-cluster-trigger {
   position: relative;
   display: inline-flex;
@@ -2356,41 +2374,6 @@ label.settings-toggle-card {
   color: transparent;
 }
 
-.invoices-modal-redesign .invoice-tags-editor__control {
-  width: 100%;
-}
-
-.invoices-modal-redesign .invoice-tags-editor .invoice-floating-field > .tags-editor-input {
-  height: auto;
-  min-height: 46px;
-  padding-top: 17px;
-  padding-bottom: 5px;
-  background: var(--invoice-field-bg);
-  border-color: var(--invoice-field-border);
-}
-
-.invoices-modal-redesign .invoice-tags-editor .invoice-floating-field {
-  --invoice-floating-label-notch: 44px;
-}
-
-.invoices-modal-redesign .invoice-tags-editor .invoice-floating-field:has(.chip) > label,
-.invoices-modal-redesign .invoice-tags-editor .invoice-floating-field:has(.tags-editor-text-input:not(:placeholder-shown)) > label {
-  top: 0;
-  color: var(--accent);
-  font-size: var(--type-label);
-  background: transparent;
-  transform: translateY(-50%);
-}
-
-.invoices-modal-redesign .invoice-tags-editor .invoice-floating-field:has(.chip)::before,
-.invoices-modal-redesign .invoice-tags-editor .invoice-floating-field:has(.tags-editor-text-input:not(:placeholder-shown))::before {
-  opacity: 1;
-}
-
-.invoices-modal-redesign .invoice-tags-editor .invoice-floating-field:not(:focus-within):not(:has(.chip)):not(:has(.tags-editor-text-input:not(:placeholder-shown))) .tags-editor-text-input::placeholder {
-  color: transparent;
-}
-
 .invoices-modal-body {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -4499,11 +4482,6 @@ svg text {
   resize: none;
 }
 
-.tag-suggestion-btn--selected {
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 55%, transparent);
-  opacity: 0.95;
-}
-
 .voucher-info-modal-overlay--window {
   align-items: stretch;
   justify-content: stretch;
@@ -4725,12 +4703,6 @@ svg text {
 .voucher-info-tags-editor .field {
   min-width: 0;
   max-width: 100%;
-}
-
-.voucher-info-tags-editor .tags-editor-input {
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
 }
 
 .voucher-info-tags-editor .tags-suggestions {
@@ -5241,17 +5213,6 @@ body.detached-quick-add-body #root {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-}
-
-/* Wider Members modal similar to booking */
-.member-modal {
-  width: min(1100px, 96vw);
-  max-height: 90vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  margin: auto;
-  animation: modalSlideUp 0.25s ease-out;
 }
 
 /* Einladung per E-Mail Modal (Members) */
@@ -7138,48 +7099,54 @@ body:has(.invoice-batch-flyout) .tooltip-portal.tooltip-modal { display: none !i
 .invoice-batch-flyout__batch-action { color: color-mix(in oklab, #b475ff 72%, var(--text)) !important; border-color: color-mix(in oklab, #b475ff 50%, var(--border)) !important; background: color-mix(in oklab, #b475ff 17%, var(--surface)) !important; }
 .invoice-batch-flyout__batch-action:hover { background: color-mix(in oklab, #b475ff 27%, var(--surface)) !important; }
 .invoice-single-upload-flyout { width: min(360px, calc(100vw - 32px)); overflow-y: auto; }
-.invoice-single-upload-flyout > .camera-attachment-button { margin: 10px 12px 0; flex-shrink: 0; justify-content: center; }
-.invoice-single-upload-flyout__dropzone {
-  min-height: 190px;
-  margin: 12px;
-  padding: 20px 16px;
-  border: 1.5px dashed color-mix(in oklab, var(--warning) 58%, var(--border));
-  border-radius: 12px;
+.invoice-upload-area {
+  --upload-accent: var(--accent);
+  position: relative;
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 230px;
+  margin: 12px 14px 14px;
+  padding: 16px;
+  border: 1px dashed color-mix(in oklab, var(--upload-accent) 52%, var(--border));
+  border-radius: 12px;
   color: var(--text);
-  background: color-mix(in oklab, var(--warning) 7%, var(--surface));
-  cursor: pointer;
-  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+  text-align: center;
+  background: color-mix(in oklab, var(--upload-accent) 5%, var(--surface));
 }
-.invoice-single-upload-flyout__dropzone:hover,
-.invoice-single-upload-flyout__dropzone:focus-visible,
-.invoice-single-upload-flyout__dropzone.is-dragging {
-  border-color: var(--warning);
-  background: color-mix(in oklab, var(--warning) 14%, var(--surface));
-  transform: translateY(-1px);
-  outline: none;
-}
-.invoice-single-upload-flyout__dropzone > span:not(.invoice-single-upload-flyout__icon):not(.invoice-single-upload-flyout__error) {
-  color: var(--text-dim);
-  font-size: var(--type-small-text);
-}
-.invoice-single-upload-flyout__dropzone small { margin-top: 5px; color: var(--text-dim); }
-.invoice-single-upload-flyout__icon {
-  width: 52px;
-  height: 52px;
-  margin-bottom: 5px;
-  border-radius: 14px;
+.invoice-single-upload-flyout .invoice-upload-area { --upload-accent: var(--warning); min-height: 190px; margin: 12px; }
+.invoice-upload-area.is-dragging,
+.invoice-upload-area:has(.invoice-upload-area__choose:hover) { border-color: var(--upload-accent); background: color-mix(in oklab, var(--upload-accent) 10%, var(--surface)); }
+.invoice-upload-area__icon {
   display: grid;
   place-items: center;
-  color: color-mix(in oklab, var(--warning) 76%, var(--text));
-  background: color-mix(in oklab, var(--warning) 18%, var(--surface));
+  width: 46px;
+  height: 46px;
+  margin-bottom: 3px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--upload-accent) 14%, transparent);
+  color: var(--upload-accent);
 }
-.invoice-single-upload-flyout__icon svg { width: 29px; height: 29px; }
-.invoice-single-upload-flyout__error { margin-top: 7px; color: var(--danger); font-size: var(--type-caption); font-weight: 650; text-align: center; }
+.invoice-upload-area > small { color: var(--text-dim); font-size: var(--type-caption); }
+.invoice-upload-area__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 5px 0 2px; }
+.invoice-upload-area__actions > .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.invoice-upload-area__actions > .btn:is(:hover, :focus-visible) { border-color: var(--upload-accent); }
+.invoice-upload-area__choose::after { content: ''; position: absolute; inset: 0; cursor: pointer; }
+.invoice-upload-area__actions > .camera-attachment-button { position: relative; }
+.invoice-upload-area__error { color: var(--danger); font-size: var(--type-caption); }
 
 /* Compact booking entry flyout */
 .compact-booking-flyout-anchor {
@@ -7415,15 +7382,6 @@ body:has(.invoice-batch-flyout) .tooltip-portal.tooltip-modal { display: none !i
 .compact-booking-add-row:hover:not(:disabled) { background: color-mix(in oklab, var(--compact-booking-tone) 9%, var(--surface)); }
 .compact-booking-add-row:disabled { opacity: .45; cursor: not-allowed; }
 .compact-booking-optional-section textarea { resize: vertical; min-height: 68px; }
-.compact-booking-optional-section .tags-editor-input {
-  box-sizing: border-box;
-  min-height: 36px;
-  padding: 4px 8px;
-  gap: 4px;
-  border-radius: 9px;
-}
-.compact-booking-optional-section .tags-editor-text-input { min-height: 24px; font-size: var(--type-control); }
-.compact-booking-optional-section .tags-editor-input .chip { min-height: 22px; padding: 3px 7px; font-size: var(--type-badge); }
 .compact-booking-optional-section .tags-suggestions { max-height: 104px; margin-top: 4px; padding: 4px; gap: 4px; overflow-y: auto; }
 .compact-booking-optional-section .tag-suggestion-btn { padding: 4px 7px; border-radius: 8px; font-size: var(--type-control); }
 .compact-booking-files { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -7574,62 +7532,8 @@ body:has(.invoice-batch-flyout) .tooltip-portal.tooltip-modal { display: none !i
   font-size: var(--type-caption);
 }
 
-.local-invoice-scan__dropzone {
-  min-height: 390px;
-  margin: 18px 20px;
-  border: 1.5px dashed color-mix(in oklab, var(--accent) 48%, var(--border));
-  border-radius: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--text);
-  background: color-mix(in oklab, var(--accent) 5%, transparent);
-  cursor: pointer;
-  transition:
-    border-color 0.18s ease,
-    background 0.18s ease,
-    transform 0.18s ease;
-}
-
-.local-invoice-scan__dropzone:hover,
-.local-invoice-scan__dropzone:focus-visible,
-.local-invoice-scan__dropzone.is-dragging {
-  border-color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 11%, transparent);
-  transform: translateY(-1px);
-}
-
-.local-invoice-scan__dropzone > span:not(.local-invoice-scan__drop-icon) {
-  color: var(--text-dim);
-  font-size: var(--type-small-text);
-}
-
-.local-invoice-scan__dropzone small {
-  margin-top: 8px;
-  color: var(--text-dim);
-}
-
-.local-invoice-scan__drop-error {
-  max-width: min(520px, 90%);
-  margin-top: 8px;
-  color: var(--danger);
-  font-size: var(--type-caption);
-  font-weight: 650;
-  text-align: center;
-}
-
-.local-invoice-scan__drop-icon {
-  width: 64px;
-  height: 64px;
-  margin-bottom: 6px;
-  border-radius: 18px;
-  display: grid;
-  place-items: center;
-  color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 14%, transparent);
-}
+.local-invoice-scan:has(> .invoice-upload-area) { overflow-y: auto; }
+.local-invoice-scan:not(.local-invoice-scan--flyout) > .invoice-upload-area { min-height: 390px; margin: 18px 20px; }
 
 .local-invoice-scan__workspace {
   min-height: 0;
@@ -8403,26 +8307,10 @@ body.detached-quick-add-body .local-invoice-scan__header select {
   pointer-events: none;
 }
 
-.local-invoice-scan__tags .tags-editor-input,
 .local-invoice-scan__tags .tags-suggestions {
   max-width: 100%;
   box-sizing: border-box;
 }
-
-.local-invoice-scan__tags .tags-editor-input {
-  min-height: 32px;
-  gap: 4px;
-  padding: 4px 6px;
-}
-
-.local-invoice-scan__tags .tags-editor-input .chip {
-  min-height: 20px;
-  padding: 2px 6px;
-  font-size: var(--type-badge);
-}
-
-.local-invoice-scan__tags .tags-editor-input .chip .chip-x { font-size: var(--type-caption); }
-.local-invoice-scan__tags .tags-editor-text-input { min-height: 20px; font-size: var(--type-control); }
 
 .local-invoice-scan__tags .tags-suggestions {
   max-height: 96px;
@@ -8522,23 +8410,6 @@ body.detached-quick-add-body .local-invoice-scan__header select {
 .local-invoice-scan--flyout .local-invoice-scan__title-icon svg {
   width: 18px;
   height: 18px;
-}
-
-.local-invoice-scan--flyout .local-invoice-scan__dropzone {
-  min-height: 230px;
-  margin: 12px 14px 14px;
-  border-radius: 12px;
-}
-
-.local-invoice-scan--flyout .local-invoice-scan__drop-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 13px;
-}
-
-.local-invoice-scan--flyout .local-invoice-scan__drop-icon svg {
-  width: 26px;
-  height: 26px;
 }
 
 .local-invoice-scan__ai-guidance {
@@ -10058,44 +9929,67 @@ label .req-asterisk {
 }
 
 /* TagsEditor */
-.tags-editor-input {
+.tags-editor { min-width: 0; }
+.tags-editor__header,
+.tags-editor__entry {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   align-items: center;
-  min-height: 34px;
+  gap: 8px;
+  min-width: 0;
 }
-.tags-editor-input .chip {
-  font-size: var(--type-badge);
-  padding: 4px 8px;
-  min-height: 24px;
-}
-.tags-editor-input .chip .chip-x {
-  font-size: var(--type-small-text);
-  line-height: 1;
-}
-.tags-editor-text-input {
-  flex: 1;
-  min-width: 120px;
-  border: none;
-  outline: none;
+.tags-editor__header strong { font-size: var(--type-subheading); }
+.tags-editor__accessory { margin-inline-start: auto; }
+.tags-editor__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 3px 5px;
+  border: 1px dashed var(--border);
+  border-radius: 7px;
   background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--type-control);
+  cursor: pointer;
+}
+.tags-editor__toggle:is(:hover, [aria-expanded="true"]):enabled {
+  border-color: var(--accent);
   color: var(--text);
 }
+.tags-editor__entry .input { flex: 1; min-width: 0; }
 .tags-suggestions {
-  padding: 6px;
-  margin-top: 6px;
   display: flex;
-  gap: 6px;
   flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: 3px;
 }
 .tag-suggestion-btn {
-  position: relative;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--tag-bg) 15%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tag-bg) 8%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-control);
+  line-height: 1.25;
+  cursor: pointer;
 }
-.tag-suggestion-btn.tag-has-color {
+.tag-suggestion-btn:hover:enabled { border-color: var(--tag-bg); }
+.tag-suggestion-btn[aria-pressed="true"] {
   background: var(--tag-bg);
+  border-color: var(--tag-bg);
   color: var(--tag-fg);
 }
+.tags-editor button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tags-editor button:disabled { cursor: default; }
 
 /* Modal footer actions */
 .modal-footer {
@@ -11023,11 +10917,6 @@ button.dashboard-task-strip__item:hover {
 }
 
 /* Prevent Tags section from expanding the whole modal */
-.booking-modal .tags-editor-input {
-  max-height: 86px;
-  overflow-y: auto;
-  align-content: flex-start;
-}
 .booking-modal .tags-suggestions {
   max-height: 78px;
   overflow-y: auto;
@@ -11043,10 +10932,6 @@ button.dashboard-task-strip__item:hover {
 .booking-modal .chip .chip-x {
   font-size: var(--type-caption);
   line-height: 1;
-}
-.booking-modal .tags-editor-input {
-  gap: 5px;
-  min-height: 34px;
 }
 .booking-modal .tag-suggestion-btn {
   font-size: var(--type-control);
@@ -11480,6 +11365,8 @@ button.dashboard-task-strip__item:hover {
   padding-inline: 6px;
   text-align: center;
 }
+
+.booking-details[open] .booking-tag-summary { display: none; }
 
 .booking-tag-summary {
   display: flex;
@@ -12976,68 +12863,40 @@ html[data-booking-handoff='true'] .compact-booking-flyout {
   border-top: 1px solid var(--border);
 }
 
-.compact-booking-popup .member-modal-body {
-  min-height: 0;
-  display: grid;
-  flex: 1;
-  gap: 8px;
-  padding: 10px 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.compact-booking-popup.member-floating-modal .member-modal-body {
-  /* Suppress the boundary bounce as well as scroll chaining: contain still
-     allows the compositor to move the whole content at the bottom edge. */
+.member-modal .member-modal-body {
+  align-content: start;
   overscroll-behavior: none;
-  /* Keep the scroller on its own compositing layer. At the fractional bottom
-     scroll offset, hover repaints must not resnap the surrounding card borders
-     against the popup's backdrop-filter layer. */
   isolation: isolate;
   transform: translateZ(0);
+  scrollbar-color: auto;
 }
-
-.compact-booking-popup .member-modal-body > .block-grid {
-  grid-template-columns: 1fr;
-  gap: 8px !important;
-  margin-top: 0 !important;
-}
-
-.compact-booking-popup .member-modal-body .card {
-  border-radius: 11px;
-}
-
-.compact-booking-popup .member-modal-status {
-  flex: 0 0 auto;
-}
-
-.compact-booking-popup .member-modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 9px 14px;
+.member-modal-body::-webkit-scrollbar { width: 8px; }
+.member-modal-body::-webkit-scrollbar-button { display: none; }
+.member-form-section { display: grid; gap: 9px; min-width: 0; }
+.member-form-section + .member-form-section { position: relative; padding-top: 12px; }
+.member-form-section + .member-form-section::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
   border-top: 1px solid var(--border);
-  background: color-mix(in oklab, var(--surface) 97%, transparent);
 }
-
-.compact-booking-popup .member-modal-footer > .helper {
-  font-size: var(--type-caption);
+.member-form-section h3 { margin: 0; font-size: var(--type-subheading); }
+.member-form-section .compact-booking-field { align-content: start; }
+.member-form-section .input { width: 100%; }
+.member-form-section textarea.input { height: auto; min-height: 56px; resize: vertical; }
+.member-address-grid {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 2fr) minmax(64px, .6fr) minmax(0, 1.3fr);
+  gap: 9px;
 }
-
-.compact-booking-popup .member-modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-left: auto;
-}
-
-.compact-booking-popup .member-modal-actions .btn {
-  min-height: 34px;
-  padding: 6px 10px;
-  font-size: var(--type-control);
+.member-form-full-width { grid-column: 1 / -1; }
+.member-modal-footer { flex-wrap: wrap; }
+.member-modal-footer > .helper { font-size: var(--type-caption); }
+.member-modal-actions { flex-wrap: wrap; margin-left: auto; }
+@media (max-width: 480px) {
+  .member-address-grid { grid-template-columns: minmax(64px, 1fr) minmax(0, 2fr); }
+  .member-address-grid > :first-child { grid-column: 1 / -1; }
 }
 
 .compact-booking-popup .invite-modal-content,
@@ -16616,8 +16475,13 @@ button.filter-totals-stat {
 }
 
 .donations-check-box {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
 }
+.donations-check-box .donations-check { min-width: 0; }
+.donations-check-box .donations-info-btn > svg { display: block; flex: none; }
 
 /* Inline info button next to checkbox labels */
 .donations-info-btn {
@@ -16633,14 +16497,11 @@ button.filter-totals-stat {
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
-  transition:
-    background 0.15s,
-    transform 0.15s;
+  transition: background 0.15s;
 }
 
 .donations-info-btn:hover {
   background: color-mix(in oklab, var(--accent) 30%, transparent);
-  transform: scale(1.1);
 }
 
 .donations-info-btn:focus-visible {
@@ -16989,6 +16850,15 @@ button.filter-totals-stat {
   border-bottom: 1px solid var(--border);
   margin-bottom: 0;
 }
+
+.developer-credit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  color: var(--text-dim);
+}
+.developer-credit a { color: var(--accent); text-underline-offset: 2px; }
 
 .changelog-version-badge {
   font-size: var(--type-badge);
@@ -19873,39 +19743,6 @@ button.filter-totals-stat {
   box-sizing: border-box;
 }
 
-.quick-add-modal .booking-tags-editor__control {
-  width: 100%;
-}
-
-.quick-add-modal .booking-tags-editor .booking-floating-field > .tags-editor-input {
-  height: auto;
-  min-height: 46px;
-  padding-top: 17px;
-  padding-bottom: 5px;
-}
-
-.quick-add-modal .booking-tags-editor .booking-floating-field:has(.chip) > label,
-.quick-add-modal .booking-tags-editor .booking-floating-field:has(.tags-editor-text-input:not(:placeholder-shown)) > label {
-  top: 0;
-  color: var(--accent);
-  font-size: var(--type-label);
-  background: transparent;
-  transform: translateY(-50%);
-}
-
-.quick-add-modal .booking-tags-editor .booking-floating-field {
-  --booking-floating-label-notch: 44px;
-}
-
-.quick-add-modal .booking-tags-editor .booking-floating-field:has(.chip)::before,
-.quick-add-modal .booking-tags-editor .booking-floating-field:has(.tags-editor-text-input:not(:placeholder-shown))::before {
-  opacity: 1;
-}
-
-.quick-add-modal .booking-tags-editor .booking-floating-field:not(:focus-within):not(:has(.chip)):not(:has(.tags-editor-text-input:not(:placeholder-shown))) .tags-editor-text-input::placeholder {
-  color: transparent;
-}
-
 /* Let the booking type guide the header without competing with the active tab. */
 .quick-add-modal {
   --booking-header-tone: var(--accent);
@@ -21099,102 +20936,6 @@ textarea {
   --standard-floating-label-notch: 98px;
 }
 
-.member-floating-modal .block-grid {
-  gap: 12px !important;
-}
-
-.modal.compact-booking-popup.member-floating-modal {
-  width: min(820px, calc(100vw - 32px));
-}
-
-.member-floating-modal .member-finance-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.member-address-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) 90px minmax(0, 1fr);
-  gap: 12px;
-}
-
-.member-finance-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-number']) {
-  --standard-floating-label-notch: 106px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-name']),
-.standard-floating-modal .standard-floating-field:has(> label[for='member-email']),
-.standard-floating-modal .standard-floating-field:has(> label[for='member-phone']),
-.standard-floating-modal .standard-floating-field:has(> label[for='member-status']),
-.standard-floating-modal .standard-floating-field:has(> label[for='member-contribution-interval']) {
-  --standard-floating-label-notch: 68px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-street']) {
-  --standard-floating-label-notch: 98px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-zip']),
-.standard-floating-modal .standard-floating-field:has(> label[for='member-city']),
-.standard-floating-modal .standard-floating-field:has(> label[for='member-iban']),
-.standard-floating-modal .standard-floating-field:has(> label[for='member-bic']) {
-  --standard-floating-label-notch: 50px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-join-date']),
-.standard-floating-modal .standard-floating-field:has(> label[for='member-leave-date']) {
-  --standard-floating-label-notch: 72px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-board-role']) {
-  --standard-floating-label-notch: 126px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-notes']) {
-  --standard-floating-label-notch: 100px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-mandate-ref']) {
-  --standard-floating-label-notch: 94px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-contribution']) {
-  --standard-floating-label-notch: 104px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-mandate-date']) {
-  --standard-floating-label-notch: 110px;
-}
-
-.standard-floating-modal .standard-floating-field:has(> label[for='member-next-due-date']) {
-  --standard-floating-label-notch: 122px;
-}
-
-@media (max-width: 900px) {
-  .member-finance-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 620px) {
-  .member-floating-modal .member-finance-grid {
-    grid-template-columns: 1fr;
-  }
-  .member-address-grid,
-  .member-finance-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .member-finance-grid > [style*='grid-column'] {
-    grid-column: auto !important;
-  }
-}
-
 /* Shared optional booking area: every expanded panel follows the action row
    directly, regardless of whether it belongs to a booking, invoice or
    recurring template. Kept last to deliberately override legacy form rules. */
@@ -21689,9 +21430,6 @@ html.receipt-widget-document::before { content: none !important; display: none !
 .voucher-info-assignment-editor .voucher-info-assignment-remove:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
 
 /* Keep detail editing as compact as the booking entry tag picker. */
-.voucher-info-tags-editor .tags-editor-input { min-height: 36px; padding: 4px 8px; gap: 4px; border-radius: 9px; }
-.voucher-info-tags-editor .tags-editor-text-input { min-width: 64px; min-height: 24px; padding: 0; font-size: var(--type-control); }
-.voucher-info-tags-editor .tags-editor-input .chip { min-height: 22px; padding: 3px 7px; font-size: var(--type-badge); line-height: 1; }
 .voucher-info-tags-editor .tags-suggestions { gap: 4px; padding: 4px; margin-top: 4px; align-content: flex-start; }
 .voucher-info-tags-editor .tag-suggestion-btn { min-height: 0; padding: 3px 6px; border-radius: 5px; font-size: var(--type-control); font-weight: 600; line-height: 1.2; }
 
@@ -21886,7 +21624,7 @@ html.receipt-widget-document::before { content: none !important; display: none !
 .donations-type-tab.active .donations-type-marker { background: var(--accent); opacity: 1; }
 .donations-required, .donations-field-error { color: var(--danger); }
 .donations-modal .input[aria-invalid="true"] { border-color: var(--danger); }
-.donations-check input { accent-color: var(--accent); margin-top: 2px; }
+.donations-check input { accent-color: var(--accent); margin-block: 0; }
 .donations-preview { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: color-mix(in oklab, var(--muted) 30%, var(--surface)); }
 .donations-preview-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
 .donations-preview-heading h3 { font-size: var(--type-subheading); margin: 0; }

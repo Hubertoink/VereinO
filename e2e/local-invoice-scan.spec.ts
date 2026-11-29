@@ -259,7 +259,7 @@ test('receipt widget keeps local fields after AI failure and saves a booking wit
   await widget.getByRole('button', { name: 'Belegwidget schließen', exact: true }).click()
 })
 
-test('opens the local invoice modal and extracts a PDF text layer', async () => {
+test('opens the local invoice modal and extracts a PDF text layer', async ({}, info) => {
   await page.setViewportSize({ width: 1280, height: 820 })
   await page.evaluate(() => window.api.ai.settings.set({ apiKey: 'sk-test-local-invoice-ui' }))
   await page.evaluate(() => window.api.paymentAccounts.upsert({ name: 'Rechnung Testbank', kind: 'BANK' }))
@@ -279,7 +279,11 @@ test('opens the local invoice modal and extracts a PDF text layer', async () => 
   await expect(dialog.getByText('Die Rechnung wird beim Anlegen an die Verbindlichkeit angehängt.')).toHaveCount(0)
   await expect(dialog.getByText('Rechnung hier ablegen')).toBeVisible()
 
-  await dialog.locator('input[type="file"]').setInputFiles({
+  await expect(dialog.getByRole('button', { name: 'Kamera öffnen' })).toBeInViewport()
+  await dialog.screenshot({ path: info.outputPath('rechnung-erfassen.png'), animations: 'disabled' })
+  const chooser = page.waitForEvent('filechooser')
+  await dialog.getByRole('button', { name: 'Datei auswählen' }).click()
+  await (await chooser).setFiles({
     name: 'rechnung-test.pdf',
     mimeType: 'application/pdf',
     buffer: await createInvoicePdf()

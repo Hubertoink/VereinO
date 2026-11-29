@@ -770,130 +770,112 @@ export default function MembersView({ registerPageShortcuts, initialTask }: Memb
                 <BookingPopupFrame
                     title={form.mode === 'create' ? 'Mitglied anlegen' : 'Mitglied bearbeiten'}
                     titleId="member-form-modal-title"
-                    subtitle="Stammdaten, Mitgliedschaft und SEPA-Mandat"
                     onClose={() => setForm(null)}
                     variant="compact"
                     anchorAlign="end"
-                    className="member-modal standard-floating-modal member-floating-modal"
-                    headerAccessory={<><span className="badge member-modal-status" title="Status" style={{ background: (form.draft.status === 'ACTIVE' ? '#00C853' : form.draft.status === 'NEW' ? '#2196F3' : form.draft.status === 'PAUSED' ? '#FF9800' : 'var(--danger)'), color: '#fff' }}>{({ ACTIVE: 'Aktiv', NEW: 'Neu', PAUSED: 'Pausiert', LEFT: 'Ausgetreten' })[form.draft.status || 'ACTIVE']}</span>
+                    className="member-modal"
+                    headerAccessory={<><span className="management-status" title="Status" style={{ '--status-color': ({ ACTIVE: 'var(--success)', NEW: 'var(--accent)', PAUSED: 'var(--warning)', LEFT: 'var(--danger)' })[form.draft.status || 'ACTIVE'] } as React.CSSProperties}>{({ ACTIVE: 'Aktiv', NEW: 'Neu', PAUSED: 'Pausiert', LEFT: 'Ausgetreten' })[form.draft.status || 'ACTIVE']}</span>
                         {form.mode === 'edit' && form.draft.id && <button type="button" className="btn ghost member-history-button" title="Änderungsverlauf anzeigen" aria-label="Änderungsverlauf anzeigen" onClick={() => setShowHistory(true)}><AppIcon icon={IconHistory} size="control" /></button>}
                     </>}
                 >
-                    <div className="member-modal-body">
-
-                        {/* Two-column layout with all fields visible */}
-                        <div className="block-grid" style={{ marginTop: 12, gap: 8 }}>
-                            {/* Left column: Basis */}
-                            <div className="card" style={{ padding: 12 }}>
-                                <div className="helper" style={{ marginBottom: 8 }}>Basis</div>
-                                <div className="row">
-                                    <div className={`field standard-floating-field${String(form.draft.memberNo || '').trim() ? ' standard-floating-field--filled' : ''}`}>
-                                        <label htmlFor="member-number">Mitglieds-Nr. <span style={{ color: 'var(--danger)' }} title="Pflichtfeld">*</span></label>
-                                        <input id="member-number" ref={memberNoInputRef} className="input" placeholder="z.B. 12345" value={form.draft.memberNo ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, memberNo: e.target.value || null } })} style={requiredTouched && (!form.draft.memberNo || !String(form.draft.memberNo).trim()) ? { borderColor: 'var(--danger)' } : undefined} />
-                                        {requiredTouched && (!form.draft.memberNo || !String(form.draft.memberNo).trim()) && (<div className="helper" style={{ color: 'var(--danger)' }}>Pflichtfeld</div>)}
+                    <div className="compact-booking-flyout__body member-modal-body">
+                        <section className="member-form-section">
+                            <h3>Stammdaten</h3>
+                            <div className="compact-booking-core-grid">
+                                <div className="compact-booking-field">
+                                    <label htmlFor="member-number">Mitglieds-Nr. <span style={{ color: 'var(--danger)' }} title="Pflichtfeld">*</span></label>
+                                    <input id="member-number" ref={memberNoInputRef} className="input" placeholder="z.B. 12345" value={form.draft.memberNo ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, memberNo: e.target.value || null } })} style={requiredTouched && (!form.draft.memberNo || !String(form.draft.memberNo).trim()) ? { borderColor: 'var(--danger)' } : undefined} />
+                                    {requiredTouched && (!form.draft.memberNo || !String(form.draft.memberNo).trim()) && (<div className="helper" style={{ color: 'var(--danger)' }}>Pflichtfeld</div>)}
+                                </div>
+                                <div className="compact-booking-field">
+                                    <label htmlFor="member-name">Name <span style={{ color: 'var(--danger)' }} title="Pflichtfeld">*</span></label>
+                                    <input id="member-name" ref={memberNameInputRef} className="input" placeholder="Max Mustermann" value={form.draft.name} onChange={(e) => setForm({ ...form, draft: { ...form.draft, name: e.target.value } })} style={requiredTouched && (!form.draft.name || !form.draft.name.trim()) ? { borderColor: 'var(--danger)' } : undefined} />
+                                    {requiredTouched && (!form.draft.name || !form.draft.name.trim()) && (<div className="helper" style={{ color: 'var(--danger)' }}>Pflichtfeld</div>)}
+                                </div>
+                                <div className="compact-booking-field"><label htmlFor="member-email">E-Mail</label><input id="member-email" ref={memberEmailInputRef} className="input" type="email" placeholder="max@example.org" value={form.draft.email ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, email: e.target.value || null } })} /></div>
+                                <div className="compact-booking-field"><label htmlFor="member-phone">Telefon</label><input id="member-phone" className="input" type="tel" inputMode="numeric" placeholder="0123 4567890" value={form.draft.phone ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, phone: e.target.value.replace(/[^0-9\s\-\+]/g, '') || null } })} /></div>
+                                <div className="member-address-grid">
+                                    <div className="compact-booking-field">
+                                        <label htmlFor="member-street">Straße und Nr.</label>
+                                        <input id="member-street" className="input" value={addrStreet} onChange={(e) => setAddrStreet(e.target.value)} />
                                     </div>
-                                    <div className={`field standard-floating-field${form.draft.name.trim() ? ' standard-floating-field--filled' : ''}`}>
-                                        <label htmlFor="member-name">Name <span style={{ color: 'var(--danger)' }} title="Pflichtfeld">*</span></label>
-                                        <input id="member-name" ref={memberNameInputRef} className="input" placeholder="Max Mustermann" value={form.draft.name} onChange={(e) => setForm({ ...form, draft: { ...form.draft, name: e.target.value } })} style={requiredTouched && (!form.draft.name || !form.draft.name.trim()) ? { borderColor: 'var(--danger)' } : undefined} />
-                                        {requiredTouched && (!form.draft.name || !form.draft.name.trim()) && (<div className="helper" style={{ color: 'var(--danger)' }}>Pflichtfeld</div>)}
+                                    <div className="compact-booking-field">
+                                        <label htmlFor="member-zip">PLZ</label>
+                                        <input id="member-zip" className="input" inputMode="numeric" value={addrZip} onChange={(e) => setAddrZip(e.target.value.replace(/[^0-9]/g, ''))} maxLength={5} />
                                     </div>
-                                    <div className={`field standard-floating-field${String(form.draft.email || '').trim() ? ' standard-floating-field--filled' : ''}`}><label htmlFor="member-email">E-Mail</label><input id="member-email" ref={memberEmailInputRef} className="input" type="email" placeholder="max@example.org" value={form.draft.email ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, email: e.target.value || null } })} /></div>
-                                    <div className={`field standard-floating-field${String(form.draft.phone || '').trim() ? ' standard-floating-field--filled' : ''}`}><label htmlFor="member-phone">Telefon</label><input id="member-phone" className="input" type="tel" inputMode="numeric" placeholder="0123 4567890" value={form.draft.phone ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, phone: e.target.value.replace(/[^0-9\s\-\+]/g, '') || null } })} /></div>
-                                    <div className="field member-address-field" style={{ gridColumn: '1 / -1' }}>
-                                        <div className="member-address-grid">
-                                            <div className={`field standard-floating-field${addrStreet.trim() ? ' standard-floating-field--filled' : ''}`}>
-                                                <label htmlFor="member-street">Straße und Nr.</label>
-                                                <input id="member-street" className="input" value={addrStreet} onChange={(e) => setAddrStreet(e.target.value)} />
-                                            </div>
-                                            <div className={`field standard-floating-field${addrZip.trim() ? ' standard-floating-field--filled' : ''}`}>
-                                                <label htmlFor="member-zip">PLZ</label>
-                                                <input id="member-zip" className="input" inputMode="numeric" value={addrZip} onChange={(e) => setAddrZip(e.target.value.replace(/[^0-9]/g, ''))} maxLength={5} />
-                                            </div>
-                                            <div className={`field standard-floating-field${addrCity.trim() ? ' standard-floating-field--filled' : ''}`}>
-                                                <label htmlFor="member-city">Ort</label>
-                                                <input id="member-city" className="input" value={addrCity} onChange={(e) => setAddrCity(e.target.value)} />
-                                            </div>
-                                        </div>
+                                    <div className="compact-booking-field">
+                                        <label htmlFor="member-city">Ort</label>
+                                        <input id="member-city" className="input" value={addrCity} onChange={(e) => setAddrCity(e.target.value)} />
                                     </div>
                                 </div>
                             </div>
-
-                            {/* Right column: Mitgliedschaft + Anmerkungen */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                <div className="card" style={{ padding: 12 }}>
-                                    <div className="helper" style={{ marginBottom: 8 }}>Mitgliedschaft</div>
-                                    <div className="row">
-                                        <div className="field standard-floating-field standard-floating-field--filled">
-                                            <label htmlFor="member-join-date">Eintritt <span style={{ color: 'var(--danger)' }} title="Pflichtfeld">*</span></label>
-                                            <span className="booking-date-input-wrap">
-                                                <input id="member-join-date" ref={memberJoinInputRef} className="input" type="date" value={form.draft.join_date ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, join_date: e.target.value || null } })} style={requiredTouched && (!form.draft.join_date || !String(form.draft.join_date).trim()) ? { borderColor: 'var(--danger)' } : undefined} />
-                                                <DatePickerButton inputRef={memberJoinInputRef} ariaLabel="Kalender zur Auswahl des Eintrittsdatums öffnen" />
-                                            </span>
-                                            {requiredTouched && (!form.draft.join_date || !String(form.draft.join_date).trim()) && (<div className="helper" style={{ color: 'var(--danger)' }}>Pflichtfeld</div>)}
-                                        </div>
-                                        <div className="field standard-floating-field standard-floating-field--filled"><label htmlFor="member-leave-date">Austritt</label><span className="booking-date-input-wrap"><input id="member-leave-date" ref={memberLeaveInputRef} className="input" type="date" value={form.draft.leave_date ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, leave_date: e.target.value || null } })} /><DatePickerButton inputRef={memberLeaveInputRef} ariaLabel="Kalender zur Auswahl des Austrittsdatums öffnen" /></span></div>
-                                        <div className="field standard-floating-field standard-floating-field--filled">
-                                            <label htmlFor="member-status">Status</label>
-                                            <select id="member-status" className="input" value={form.draft.status ?? 'ACTIVE'} onChange={(e) => setForm({ ...form, draft: { ...form.draft, status: e.target.value as any } })}>
-                                                <option value="ACTIVE">Aktiv</option>
-                                                <option value="NEW">Neu</option>
-                                                <option value="PAUSED">Pause</option>
-                                                <option value="LEFT">Ausgetreten</option>
-                                            </select>
-                                        </div>
-                                        <div className="field standard-floating-field standard-floating-field--filled">
-                                            <label htmlFor="member-board-role">Vorstandsfunktion</label>
-                                            <select id="member-board-role" className="input" value={form.draft.boardRole ?? ''} onChange={(e) => { setBoardRoleError(null); setForm({ ...form, draft: { ...form.draft, boardRole: (e.target.value || null) as any } }) }}>
-                                                <option value="">—</option>
-                                                <option value="V1">1. Vorsitz</option>
-                                                <option value="V2">2. Vorsitz</option>
-                                                <option value="KASSIER">Kassier</option>
-                                                <option value="KASSENPR1">1. Kassenprüfer</option>
-                                                <option value="KASSENPR2">2. Kassenprüfer</option>
-                                                <option value="SCHRIFT">Schriftführer</option>
-                                            </select>
-                                            {boardRoleError && <div className="helper" style={{ color: 'var(--danger)' }}>{boardRoleError}</div>}
-                                        </div>
-                                    </div>
+                        </section>
+                        <section className="member-form-section">
+                            <h3>Mitgliedschaft</h3>
+                            <div className="compact-booking-core-grid">
+                                <div className="compact-booking-field">
+                                    <label htmlFor="member-join-date">Eintritt <span style={{ color: 'var(--danger)' }} title="Pflichtfeld">*</span></label>
+                                    <span className="booking-date-input-wrap">
+                                        <input id="member-join-date" ref={memberJoinInputRef} className="input" type="date" value={form.draft.join_date ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, join_date: e.target.value || null } })} style={requiredTouched && (!form.draft.join_date || !String(form.draft.join_date).trim()) ? { borderColor: 'var(--danger)' } : undefined} />
+                                        <DatePickerButton inputRef={memberJoinInputRef} ariaLabel="Kalender zur Auswahl des Eintrittsdatums öffnen" />
+                                    </span>
+                                    {requiredTouched && (!form.draft.join_date || !String(form.draft.join_date).trim()) && (<div className="helper" style={{ color: 'var(--danger)' }}>Pflichtfeld</div>)}
                                 </div>
-                                <div className="card" style={{ padding: 12, flex: 1 }}>
-                                    <div className={`field standard-floating-field${String(form.draft.notes || '').trim() ? ' standard-floating-field--filled' : ''}`}>
-                                        <label htmlFor="member-notes">Anmerkungen</label>
-                                        <textarea id="member-notes" ref={memberNotesInputRef} className="input" rows={2} placeholder="Freitext …" value={form.draft.notes ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, notes: e.target.value || null } })} style={{ resize: 'vertical', width: '100%', boxSizing: 'border-box' }} />
-                                    </div>
+                                <div className="compact-booking-field"><label htmlFor="member-leave-date">Austritt</label><span className="booking-date-input-wrap"><input id="member-leave-date" ref={memberLeaveInputRef} className="input" type="date" value={form.draft.leave_date ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, leave_date: e.target.value || null } })} /><DatePickerButton inputRef={memberLeaveInputRef} ariaLabel="Kalender zur Auswahl des Austrittsdatums öffnen" /></span></div>
+                                <div className="compact-booking-field">
+                                    <label htmlFor="member-status">Status</label>
+                                    <select id="member-status" className="input" value={form.draft.status ?? 'ACTIVE'} onChange={(e) => setForm({ ...form, draft: { ...form.draft, status: e.target.value as any } })}>
+                                        <option value="ACTIVE">Aktiv</option>
+                                        <option value="NEW">Neu</option>
+                                        <option value="PAUSED">Pause</option>
+                                        <option value="LEFT">Ausgetreten</option>
+                                    </select>
+                                </div>
+                                <div className="compact-booking-field">
+                                    <label htmlFor="member-board-role">Vorstandsfunktion</label>
+                                    <select id="member-board-role" className="input" value={form.draft.boardRole ?? ''} onChange={(e) => { setBoardRoleError(null); setForm({ ...form, draft: { ...form.draft, boardRole: (e.target.value || null) as any } }) }}>
+                                        <option value="">—</option>
+                                        <option value="V1">1. Vorsitz</option>
+                                        <option value="V2">2. Vorsitz</option>
+                                        <option value="KASSIER">Kassier</option>
+                                        <option value="KASSENPR1">1. Kassenprüfer</option>
+                                        <option value="KASSENPR2">2. Kassenprüfer</option>
+                                        <option value="SCHRIFT">Schriftführer</option>
+                                    </select>
+                                    {boardRoleError && <div className="helper" style={{ color: 'var(--danger)' }}>{boardRoleError}</div>}
                                 </div>
                             </div>
-                        </div>
-
-                        {/* Finanzen block - full width, more compact */}
-                        <div className="card" style={{ padding: 12, marginTop: 8 }}>
-                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
-                                <div className="helper">Finanzen & SEPA-Mandat</div>
+                            <div className="compact-booking-field">
+                                <label htmlFor="member-notes">Anmerkungen</label>
+                                <textarea id="member-notes" ref={memberNotesInputRef} className="input" rows={2} placeholder="Freitext …" value={form.draft.notes ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, notes: e.target.value || null } })} />
                             </div>
-                            <div className="member-finance-grid">
+                        </section>
+                        <section className="member-form-section">
+                            <h3>Finanzen &amp; SEPA-Mandat</h3>
+                            <div className="compact-booking-core-grid member-finance-grid">
                                 {(() => { const v = validateIBAN(form.draft.iban); return (
-                                    <div className={`field standard-floating-field${String(form.draft.iban || '').trim() ? ' standard-floating-field--filled' : ''}`} style={{ gridColumn: 'span 2' }}>
+                                    <div className="compact-booking-field member-form-full-width">
                                         <label htmlFor="member-iban" title="IBAN mit Prüfziffer">IBAN</label>
                                         <input id="member-iban" ref={memberIbanInputRef} className="input" placeholder="DE12 3456 7890 1234 5678 90" value={form.draft.iban ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, iban: e.target.value || null } })} style={{ borderColor: v.ok ? undefined : 'var(--danger)' }} />
                                         {!v.ok && <div className="helper" style={{ color: 'var(--danger)' }}>{v.msg}</div>}
                                     </div>
                                 ) })()}
                                 {(() => { const v = validateBIC(form.draft.bic); return (
-                                    <div className={`field standard-floating-field${String(form.draft.bic || '').trim() ? ' standard-floating-field--filled' : ''}`}>
+                                    <div className="compact-booking-field">
                                         <label htmlFor="member-bic" title="8 oder 11 Zeichen">BIC</label>
                                         <input id="member-bic" className="input" placeholder="BANKDEFFXXX" value={form.draft.bic ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, bic: e.target.value || null } })} style={{ borderColor: v.ok ? undefined : 'var(--danger)' }} />
                                         {!v.ok && <div className="helper" style={{ color: 'var(--danger)' }}>{v.msg}</div>}
                                     </div>
                                 ) })()}
-                                <div className={`field standard-floating-field${String(form.draft.mandate_ref || '').trim() ? ' standard-floating-field--filled' : ''}`}>
+                                <div className="compact-booking-field">
                                     <label htmlFor="member-mandate-ref">Mandats-Ref.</label>
                                     <input id="member-mandate-ref" className="input" placeholder="M-2025-001" value={form.draft.mandate_ref ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, mandate_ref: e.target.value || null } })} />
                                 </div>
-                                <div className={`field standard-floating-field${form.draft.contribution_amount != null ? ' standard-floating-field--filled' : ''}`}>
+                                <div className="compact-booking-field">
                                     <label htmlFor="member-contribution">Beitrag (EUR)</label>
                                     <input id="member-contribution" className="input" type="number" step="0.01" placeholder="z.B. 12,00" value={form.draft.contribution_amount ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, contribution_amount: e.target.value ? Number(e.target.value) : null } })} />
                                 </div>
-                                <div className="field standard-floating-field standard-floating-field--filled">
+                                <div className="compact-booking-field">
                                     <label htmlFor="member-contribution-interval">Intervall</label>
                                     <select id="member-contribution-interval" className="input" value={form.draft.contribution_interval ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, contribution_interval: (e.target.value || null) as any } })}>
                                         <option value="">—</option>
@@ -902,14 +884,14 @@ export default function MembersView({ registerPageShortcuts, initialTask }: Memb
                                         <option value="YEARLY">Jährlich</option>
                                     </select>
                                 </div>
-                                <div className="field standard-floating-field standard-floating-field--filled">
+                                <div className="compact-booking-field">
                                     <label htmlFor="member-mandate-date">Mandats-Datum</label>
                                     <span className="booking-date-input-wrap">
                                         <input id="member-mandate-date" ref={memberMandateDateInputRef} className="input" type="date" value={form.draft.mandate_date ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, mandate_date: e.target.value || null } })} />
                                         <DatePickerButton inputRef={memberMandateDateInputRef} ariaLabel="Kalender zur Auswahl des Mandatsdatums öffnen" />
                                     </span>
                                 </div>
-                                <div className="field standard-floating-field standard-floating-field--filled">
+                                <div className="compact-booking-field">
                                     <label htmlFor="member-next-due-date">{form.mode === 'create' ? 'Initiale Fälligkeit' : 'Beitragsänderung ab (optional)'}</label>
                                     <span className="booking-date-input-wrap">
                                         <input id="member-next-due-date" ref={memberNextDueDateInputRef} className="input" type="date" value={(form.mode === 'create' ? form.draft.next_due_date : form.draft.contribution_effective_date) ?? ''} onChange={(e) => setForm({ ...form, draft: { ...form.draft, [form.mode === 'create' ? 'next_due_date' : 'contribution_effective_date']: e.target.value || null } })} />
@@ -918,23 +900,22 @@ export default function MembersView({ registerPageShortcuts, initialTask }: Memb
                                     {form.mode === 'edit' && <small className="helper">Ohne Datum gelten Änderungen ab der nächsten Beitragsperiode. Offene Beiträge bleiben erhalten.</small>}
                                 </div>
                             </div>
-                        </div>
-
+                        </section>
                     </div>
-                        <div className="member-modal-footer">
-                            <div className="helper">Ctrl+S = Speichern · Esc = Abbrechen</div>
-                            <div className="member-modal-actions">
-                                {form.mode === 'edit' && (
-                                    <button className="btn danger modal-delete-btn btn-with-icon" onClick={() => {
-                                        if (!form?.draft?.id) return
-                                        const label = `${form.draft.name}${form.draft.memberNo ? ` (${form.draft.memberNo})` : ''}`
-                                        setDeleteConfirm({ id: form.draft.id, label })
-                                    }}><AppIcon icon={IconTrash} size="control" />Löschen</button>
-                                )}
-                                <button className="btn" onClick={() => setForm(null)}>Abbrechen</button>
-                                <button className="btn primary" onClick={() => { void saveMemberForm() }}>Speichern</button>
-                            </div>
+                    <div className="compact-booking-flyout__footer member-modal-footer">
+                        <div className="helper">Strg+S zum Speichern · Esc zum Abbrechen</div>
+                        <div className="member-modal-actions">
+                            {form.mode === 'edit' && (
+                                <button className="btn danger modal-delete-btn btn-with-icon" onClick={() => {
+                                    if (!form?.draft?.id) return
+                                    const label = `${form.draft.name}${form.draft.memberNo ? ` (${form.draft.memberNo})` : ''}`
+                                    setDeleteConfirm({ id: form.draft.id, label })
+                                }}><AppIcon icon={IconTrash} size="control" />Löschen</button>
+                            )}
+                            <button className="btn" onClick={() => setForm(null)}>Abbrechen</button>
+                            <button className="btn primary" onClick={() => { void saveMemberForm() }}>Speichern</button>
                         </div>
+                    </div>
                 </BookingPopupFrame>
             )}
             {form?.mode === 'edit' && form.draft.id && showHistory && <MemberHistoryModal memberId={form.draft.id} name={form.draft.name} onClose={() => setShowHistory(false)} />}

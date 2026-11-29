@@ -1,8 +1,10 @@
 import React from 'react'
+import { IconRocket } from '@tabler/icons-react'
 import { TileKey } from './types'
 import type { OrganizationProfile } from '../../../../shared/classification'
 
 interface SettingsNavProps {
+  openSetupWizard?: () => void
   active: TileKey
   onSelect: (key: TileKey) => void
   organizationProfile: OrganizationProfile
@@ -247,7 +249,7 @@ const GROUPS: SettingsGroup[] = [
   },
 ]
 
-export function SettingsNav({ active, onSelect, organizationProfile }: SettingsNavProps) {
+export function SettingsNav({ active, onSelect, organizationProfile, openSetupWizard }: SettingsNavProps) {
   const groups = React.useMemo(() => GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => organizationProfile === 'NONPROFIT'
@@ -271,7 +273,7 @@ export function SettingsNav({ active, onSelect, organizationProfile }: SettingsN
       className="settings-nav-shell"
       onMouseLeave={() => setOpenGroupKey(null)}
     >
-      <div className="settings-clusters" role="tablist" aria-label="Einstellungsbereiche">
+      <div className="settings-clusters" role="group" aria-label="Einstellungsbereiche">
         {groups.map((group) => {
           const groupIsActive = group.key === activeGroupKey
           const groupIsOpen = group.key === visibleGroupKey
@@ -298,6 +300,9 @@ export function SettingsNav({ active, onSelect, organizationProfile }: SettingsN
             </button>
           )
         })}
+        {openSetupWizard && <button type="button" className="btn settings-setup-button" onClick={openSetupWizard} aria-haspopup="dialog">
+          <IconRocket size={16} aria-hidden="true" /> Einrichtungsassistent
+        </button>}
       </div>
 
       <div className="settings-subnav" role="group" aria-label={visibleGroup.label}>

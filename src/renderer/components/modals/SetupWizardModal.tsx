@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom'
-import { IconArrowLeft, IconArrowRight, IconCheck, IconBuildingCommunity, IconLayoutDashboard, IconShieldCheck, IconRocket, IconFolder, IconTags, IconInfoCircle, IconWallet } from '@tabler/icons-react'
+import { IconArrowLeft, IconArrowRight, IconCheck, IconBuildingCommunity, IconLayoutDashboard, IconShieldCheck, IconRocket, IconFolder, IconTags, IconInfoCircle, IconWallet, IconSparkles } from '@tabler/icons-react'
+import { AI_PROVIDER_CONFIG, AI_PROVIDER_IDS, type AiProviderId } from '../../../../shared/aiProviders'
+import { AI_SETTINGS_CHANGED_EVENT } from '../../views/AI/aiSettings'
 import SetupAccountStep from './SetupAccountStep'
 import { setupAccountChanges, setupAccountChoices, type SetupAccount } from './setupAccounts'
 import ModalHeader from '../ModalHeader'
@@ -16,6 +18,7 @@ const STEPS = [
   { label: 'Deine Ansicht', title: 'So behältst du den Überblick', description: 'Wähle die Ansicht, mit der du dich wohlfühlst. Du kannst sie jederzeit ändern.', icon: IconLayoutDashboard },
   { label: 'Datensicherung', title: 'Deine Daten gut gesichert', description: 'Bestimme, wie VereinO dich beim Sichern deiner Daten unterstützt.', icon: IconShieldCheck },
   { label: 'Konten', title: 'Welche Konten nutzt du?', description: 'Wähle deine Kassen und Zahlungskonten. Für jedes Konto kannst du einen Anfangsbestand mit Stichtag eintragen.', icon: IconWallet },
+  { label: 'KI-Zugang', title: 'KI-Zugang einrichten', description: 'Verbinde VereinO mit deinem KI-Anbieter, um zum Beispiel Rechnungen auslesen zu lassen. Du kannst diesen Schritt überspringen.', icon: IconSparkles },
   { label: 'Startklar', title: 'Bereit für deine erste Buchung', description: 'Prüfe deine Auswahl. Danach kannst du direkt loslegen.', icon: IconRocket },
 ]
 const BACKUP_MODES = [
@@ -39,6 +42,11 @@ type Props = {
 export default function SetupWizardModal({ onClose, bookingView, setBookingView, colorTheme, setColorTheme, existingTags, notify }: Props) {
   const id = useId()
   const [step, setStep] = useState(0)
+  const [aiProvider, setAiProvider] = useState<AiProviderId>()
+  const [aiStatus, setAiStatus] = useState<{ provider: AiProviderId; hasApiKey: boolean } | null>(null)
+  const [aiLoadError, setAiLoadError] = useState(false)
+  const [aiKey, setAiKey] = useState('')
+  const [confirmedProvider, setConfirmedProvider] = useState<AiProviderId | null>(null)
   const [accounts, setAccounts] = useState<SetupAccount[]>([])
   const [orgName, setOrgName] = useState('')
   const [cashier, setCashier] = useState('')
@@ -91,6 +99,23 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
     }).catch(e => { if (alive) setLoadError(e?.message || String(e)) }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [loadAttempt])
+
+  useEffect(() => {
+    if (step !== 4) return
+    let active = true
+    setAiStatus(null)
+    setAiLoadError(false)
+    async function loadProvider() {
+      try {
+        const settings = await window.api.ai.settings.get(aiProvider)
+        if (active) setAiStatus({ provider: settings.provider, hasApiKey: settings.hasApiKey })
+      } catch {
+        if (active) setAiLoadError(true)
+      }
+    }
+    void loadProvider()
+    return () => { active = false }
+  }, [step, aiProvider])
 
   useEffect(() => {
     if (!loading) titleRef.current?.focus()
@@ -156,6 +181,19 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
         const result = await window.api.paymentAccounts.configureSetup(changes)
         setAccounts(setupAccountChoices(result.rows))
       }
+      if (confirmedProvider && (aiKey.trim() || aiProvider)) {
+        try {
+          const result = await window.api.ai.settings.set({ provider: confirmedProvider, apiKey: aiKey.trim() || undefined })
+          if (!result.ok) throw new Error()
+          window.dispatchEvent(new Event(AI_SETTINGS_CHANGED_EVENT))
+          if (result.keyStorage === 'session') notify('info', 'Der KI-Schlüssel ist auf diesem Gerät nur für die laufende Sitzung verfügbar.')
+        } catch {
+          setStep(4)
+          throw new Error('Der KI-Zugang konnte nicht gespeichert werden. Bitte prüfe den Schlüssel oder überspringe den Schritt.')
+        }
+        setAiKey('')
+        setAiProvider(undefined)
+      }
       const completed = await window.api.settings.set({ key: 'setup.completed', value: true })
       if (!completed.ok) throw new Error('Die Einrichtung konnte nicht abgeschlossen werden.')
       setBookingView(draftView); setColorTheme(draftTheme)
@@ -166,12 +204,22 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
     finally { busyRef.current = false; setSaving(false) }
   }
 
-  function changeStep(next: number) {
+  function changeStep(next: number, skipAi = false) {
     if (saving || loading || loadError) return
     if (!orgName.trim() && next > 0) { setError('Bitte gib einen Namen für die Organisation an.'); return }
     if (step === 3 && next > step) {
       try { setupAccountChanges(accounts) }
       catch (e) { setError((e as Error).message); return }
+    }
+    if (step === 4 && next > step) {
+      if (skipAi) {
+        setAiKey('')
+        setAiProvider(undefined)
+        setConfirmedProvider(null)
+      } else {
+        if (!aiStatus || (!aiKey.trim() && !aiStatus.hasApiKey)) return
+        setConfirmedProvider(aiStatus.provider)
+      }
     }
     setError(''); setStep(next)
   }
@@ -196,7 +244,7 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
   }}>
     <div ref={dialogRef} className="modal setup-wizard" aria-busy={saving || loading}>
       <ModalHeader title="Erste Schritte" subtitle="VereinO einrichten" icon={<img src={appLogo} width="27" height="27" alt="" />} />
-      <nav className="setup-steps" aria-label="Einrichtungsschritte"><ol>{STEPS.map((item, index) => <li key={item.label}><button type="button" disabled={index > step || saving || loading || !!loadError} aria-current={step === index ? 'step' : undefined} onClick={() => changeStep(index)}><span className="setup-step-number">{index < step ? <IconCheck size={15} /> : index + 1}</span><span>{item.label}</span></button></li>)}</ol></nav>
+      <nav className="setup-steps" aria-label="Einrichtungsschritte"><ol>{STEPS.map((item, index) => <li key={item.label}><button type="button" aria-label={item.label} disabled={index > step || saving || loading || !!loadError} aria-current={step === index ? 'step' : undefined} onClick={() => changeStep(index)}><span className="setup-step-number">{index < step ? <IconCheck size={15} /> : index + 1}</span><span>{item.label}</span></button></li>)}</ol></nav>
       <div className="setup-wizard-body" ref={bodyRef}>
         <div className="setup-step-intro"><span className="setup-step-icon"><StepIcon size={23} aria-hidden="true" /></span><div><h2 id={`${id}-title`} ref={titleRef} tabIndex={-1}>{currentStep.title}</h2><p>{currentStep.description}</p></div></div>
         {loading ? <p role="status">Deine Einstellungen werden geladen …</p> : loadError ? <div role="alert" className="setup-error">{loadError}<button type="button" className="btn" onClick={() => setLoadAttempt(value => value + 1)}>Erneut laden</button></div> : <fieldset className="setup-step-content" disabled={saving || pickingDir}>
@@ -238,14 +286,57 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
           </>}
           {step === 3 && <SetupAccountStep accounts={accounts} onChange={setAccounts} />}
           {step === 4 && <>
-            <dl className="setup-review"><div><dt>Organisation</dt><dd>{orgName}</dd></div><div><dt>Zahlungskonten</dt><dd>{accounts.filter(account => account.selected).map(account => account.name).join(', ') || 'Keine ausgewählt'}</dd></div><div><dt>Buchungsansicht</dt><dd>{draftView === 'plus' ? 'Buchungen Plus' : 'Buchungen klassisch'}</dd></div><div><dt>Farbschema</dt><dd>{COLOR_THEME_OPTIONS.find(theme => theme.id === draftTheme)?.name}</dd></div><div><dt>Datensicherung</dt><dd>{BACKUP_MODES.find(mode => mode.value === backupMode)?.title}{backupMode !== 'OFF' && ` · ${intervalDays === 1 ? 'täglich' : `alle ${intervalDays} Tage`}`}</dd></div><div className="setup-review-wide"><dt>Sicherungsordner</dt><dd>{chosenDir || backupDir}</dd></div></dl>
+            <div className="field">
+              <label htmlFor={`${id}-ai-provider`}>KI-Anbieter</label>
+              <select id={`${id}-ai-provider`} className="input" value={aiProvider ?? aiStatus?.provider ?? ''} onChange={event => {
+                setAiKey('')
+                setAiStatus(null)
+                setAiProvider(event.target.value as AiProviderId)
+              }}>
+                {!aiProvider && !aiStatus && <option value="" disabled>Anbieter auswählen …</option>}
+                {AI_PROVIDER_IDS.map(provider => <option key={provider} value={provider}>{AI_PROVIDER_CONFIG[provider].label}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-ai-key`}>API-Schlüssel</label>
+              <input id={`${id}-ai-key`} className="input" type="password" autoComplete="off" spellCheck={false}
+                value={aiKey} disabled={!aiStatus} onChange={event => setAiKey(event.target.value)}
+                aria-describedby={`${id}-ai-hint`} />
+              <small id={`${id}-ai-hint`} className="helper">{aiStatus?.hasApiKey
+                ? 'Ein Schlüssel ist bereits hinterlegt. Lass das Feld leer, um ihn weiterzuverwenden.'
+                : 'Füge den API-Schlüssel aus deinem Anbieterkonto ein. VereinO übernimmt ihn beim Abschluss der Einrichtung.'}</small>
+            </div>
+            {aiLoadError && <p className="setup-note" role="status">KI-Einstellungen konnten nicht geladen werden. Du kannst sie später im KI-Bereich einrichten.</p>}
+          </>}
+          {step === 5 && <>
+            <dl className="setup-review"><div><dt>Organisation</dt><dd>{orgName}</dd></div><div><dt>Zahlungskonten</dt><dd>{accounts.filter(account => account.selected).map(account => account.name).join(', ') || 'Keine ausgewählt'}</dd></div><div><dt>Buchungsansicht</dt><dd>{draftView === 'plus' ? 'Buchungen Plus' : 'Buchungen klassisch'}</dd></div><div><dt>Farbschema</dt><dd>{COLOR_THEME_OPTIONS.find(theme => theme.id === draftTheme)?.name}</dd></div><div><dt>Datensicherung</dt><dd>{BACKUP_MODES.find(mode => mode.value === backupMode)?.title}{backupMode !== 'OFF' && ` · ${intervalDays === 1 ? 'täglich' : `alle ${intervalDays} Tage`}`}</dd></div><div><dt>KI-Zugang</dt><dd>{confirmedProvider ? AI_PROVIDER_CONFIG[confirmedProvider].label : 'Übersprungen'}</dd></div><div className="setup-review-wide"><dt>Sicherungsordner</dt><dd>{chosenDir || backupDir}</dd></div></dl>
             <details className="setup-optional-section"><summary><IconTags size={17} aria-hidden="true" />Starter-Tags hinzufügen <span>{tagNames.length ? `${tagNames.length} ausgewählt` : 'Optional'}</span></summary><p className="setup-note">Tags helfen dir, Buchungen später wiederzufinden. Wähle nur, was du brauchst.</p><div className="setup-tag-options">{suggestions.map(tag => <label key={tag.name}><input type="checkbox" disabled={existingSet.has(tag.name.toLocaleLowerCase('de'))} checked={existingSet.has(tag.name.toLocaleLowerCase('de')) || selectedTags.includes(tag.name)} onChange={e => setSelectedTags(names => e.target.checked ? [...names, tag.name] : names.filter(name => name !== tag.name))} /><span>{tag.name}{existingSet.has(tag.name.toLocaleLowerCase('de')) && ' (vorhanden)'}</span></label>)}</div><div className="setup-custom-tag"><label htmlFor={`${id}-tag`}>Eigener Tag</label><div><input id={`${id}-tag`} className="input" value={customTag} onChange={e => setCustomTag(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomTag() } }} placeholder="z. B. Sommerfest" /><button type="button" className="btn" disabled={!customTag.trim()} onClick={addCustomTag}>Hinzufügen</button></div></div>{customTags.length > 0 && <div className="setup-tag-options">{customTags.map(name => <button type="button" key={name} className="btn" aria-label={`Tag ${name} entfernen`} onClick={() => setCustomTags(tags => tags.filter(tag => tag !== name))}>{name} ×</button>)}</div>}</details>
             <p className="setup-note">Weitere Optionen für Darstellung und Arbeitsweise findest du jederzeit in den Einstellungen.</p>
           </>}
         </fieldset>}
         {error && <div className="setup-error" role="alert">{error}{saveStarted && <p>Die Einrichtung ist noch nicht abgeschlossen. Bereits gespeicherte Angaben bleiben erhalten. Du kannst den Abschluss erneut versuchen.</p>}</div>}
       </div>
-      <footer className="setup-wizard-footer"><button type="button" className="btn ghost" onClick={onClose} disabled={saving || pickingDir}>{saveStarted ? 'Schließen' : 'Später einrichten'}</button><div><span className="setup-step-count">Schritt {step + 1} von {STEPS.length}</span>{step > 0 && <button type="button" className="btn" onClick={() => changeStep(step - 1)} disabled={saving || pickingDir}><IconArrowLeft size={16} aria-hidden="true" />Zurück</button>}{step < STEPS.length - 1 ? <button type="button" className="btn primary" disabled={loading || !!loadError || pickingDir} onClick={() => changeStep(step + 1)}>Weiter<IconArrowRight size={16} aria-hidden="true" /></button> : <button type="button" className="btn primary" disabled={saving || pickingDir} onClick={() => void finish()}>{saving ? 'Wird eingerichtet …' : 'VereinO starten'}{!saving && <IconArrowRight size={16} aria-hidden="true" />}</button>}</div></footer>
+      <footer className="setup-wizard-footer">
+        <button type="button" className="btn ghost" disabled={saving || pickingDir} onClick={step === 4 ? () => changeStep(5, true) : onClose}>
+          {step === 4 ? 'Überspringen' : saveStarted ? 'Schließen' : 'Später einrichten'}
+        </button>
+        <div>
+          <span className="setup-step-count">Schritt {step + 1} von {STEPS.length}</span>
+          {step > 0 && <button type="button" className="btn" onClick={() => changeStep(step - 1)} disabled={saving || pickingDir}>
+            <IconArrowLeft size={16} aria-hidden="true" />Zurück
+          </button>}
+          {step < STEPS.length - 1 ? (
+            <button type="button" className="btn primary" onClick={() => changeStep(step + 1)}
+              disabled={loading || !!loadError || pickingDir || (step === 4 && (!aiStatus || (!aiKey.trim() && !aiStatus.hasApiKey)))}>
+              Weiter<IconArrowRight size={16} aria-hidden="true" />
+            </button>
+          ) : (
+            <button type="button" className="btn primary" disabled={saving || pickingDir} onClick={() => void finish()}>
+              {saving ? 'Wird eingerichtet …' : 'VereinO starten'}{!saving && <IconArrowRight size={16} aria-hidden="true" />}
+            </button>
+          )}
+        </div>
+      </footer>
     </div>
   </div>, document.body)
 }

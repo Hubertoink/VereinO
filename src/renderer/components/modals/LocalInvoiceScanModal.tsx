@@ -1,4 +1,4 @@
-import { CameraAttachmentButton } from '../booking/CameraAttachmentButton'
+import InvoiceUploadArea from '../InvoiceUploadArea'
 import { AI_PROVIDER_CONFIG } from '../../../../shared/aiProviders'
 import CategoryIcon from '../common/CategoryIcon'
 import ModalHeader, { ModalCloseButton } from '../ModalHeader'
@@ -1198,7 +1198,6 @@ export default function LocalInvoiceScanModal({
 
         {intakeHeader}
         {!file && aiGuidancePanel}
-        {!file && <CameraAttachmentButton onFiles={selectFiles} confirmLabel="Foto für Rechnung verwenden" />}
 
         <input
           ref={fileInputRef}
@@ -1209,37 +1208,13 @@ export default function LocalInvoiceScanModal({
         />
 
         {!file ? (
-          <button
-            type="button"
-            className={`local-invoice-scan__dropzone${dragActive ? ' is-dragging' : ''}`}
-            onClick={() => fileInputRef.current?.click()}
-            onDragEnter={(event) => {
-              event.preventDefault()
-              setDragActive(true)
-            }}
-            onDragOver={(event) => event.preventDefault()}
-            onDragLeave={(event) => {
-              event.preventDefault()
-              if (event.currentTarget === event.target) setDragActive(false)
-            }}
-            onDrop={(event) => {
-              event.preventDefault()
-              setDragActive(false)
-              selectFiles(event.dataTransfer.files)
-            }}
-          >
-            <span className="local-invoice-scan__drop-icon">
-              <FileTextPlusIcon size={34} />
-            </span>
-            <strong>Rechnung hier ablegen</strong>
-            <span>oder Datei auswählen · Strg+V zum Einfügen</span>
-            <small>PDF, PNG, JPG oder WebP · maximal 25 MB</small>
-            {analysisState === 'error' && (
-              <span className="local-invoice-scan__drop-error" role="alert">
-                {analysisMessage}
-              </span>
-            )}
-          </button>
+          <InvoiceUploadArea
+            dragging={dragActive}
+            onDraggingChange={setDragActive}
+            onChooseFile={() => fileInputRef.current?.click()}
+            onFiles={selectFiles}
+            error={analysisState === 'error' ? analysisMessage : undefined}
+          />
         ) : (
           <div className="local-invoice-scan__workspace">
             <div className="local-invoice-scan__document-column">
@@ -1787,18 +1762,18 @@ export default function LocalInvoiceScanModal({
 
                   {visibleSections.has('tags') && (
                     <div className="local-invoice-scan__optional-card">
-                      <div className="local-invoice-scan__optional-card-header">
-                        <strong>Tags</strong>
-                        <button
-                          type="button"
-                          className="btn ghost local-invoice-scan__icon-button"
-                          onClick={() => removeOptionalSection('tags')}
-                          aria-label="Tags entfernen"
-                        >
-                          <AppIcon icon={IconX} size="control" />
-                        </button>
-                      </div>
                       <TagsEditor
+                        label="Tags"
+                        labelAccessory={
+                          <button
+                            type="button"
+                            className="btn ghost local-invoice-scan__icon-button"
+                            onClick={() => removeOptionalSection('tags')}
+                            aria-label="Tags entfernen"
+                          >
+                            <AppIcon icon={IconX} size="control" />
+                          </button>
+                        }
                         value={tags}
                         onChange={setTags}
                         tagDefs={tagDefs}

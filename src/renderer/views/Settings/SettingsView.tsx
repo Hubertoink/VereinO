@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { SettingsProps, TileKey } from './types'
 import { SettingsNav } from './SettingsNav'
 import { GeneralPane } from './panes/GeneralPane'
@@ -17,8 +17,7 @@ import { CashCheckPane } from './panes/CashCheckPane'
 import { YearEndPane } from './panes/YearEndPane'
 import { UpdatesPane } from './panes/UpdatesPane'
 import { DoclingPane } from './panes/DoclingPane'
-import { ChangelogModal } from '../../components/modals/ChangelogModal'
-import { IconListDetails } from '@tabler/icons-react'
+import { SettingsAbout } from './SettingsAbout'
 import './settings.css'
 
 const VALID_SETTINGS_TILES: readonly TileKey[] = [
@@ -107,11 +106,14 @@ export function SettingsView(props: SettingsProps) {
   return (
     <div className="settings-container">
       <div className="settings-heading">
-        <h1>Einstellungen</h1>
+        <div className="settings-heading-title">
+          <SettingsAbout logo={props.appLogo} version={appVersion} />
+          <h1>Einstellungen</h1>
+        </div>
         {orgLogo && <img src={orgLogo} alt="Vereinslogo" className="settings-heading-logo" />}
       </div>
       
-      <SettingsNav active={activeTile} onSelect={setActiveTile} organizationProfile={props.organizationProfile} />
+      <SettingsNav openSetupWizard={props.openSetupWizard} active={activeTile} onSelect={setActiveTile} organizationProfile={props.organizationProfile} />
       
       <div className="settings-content settings-unified">
         {activeTile === 'general' && (
@@ -243,117 +245,6 @@ export function SettingsView(props: SettingsProps) {
 
         {activeTile === 'updates' && <UpdatesPane notify={props.notify} />}
       </div>
-
-      {/* Developer Badge - edge anchored handle; panel retracts on mouse leave */}
-      <DevBadge appVersion={appVersion} />
-    </div>
-  )
-}
-
-function DevBadge({ appVersion }: { appVersion: string }) {
-  const [open, setOpen] = React.useState(false)
-  const [showChangelog, setShowChangelog] = React.useState(false)
-  const panelRef = React.useRef<HTMLDivElement | null>(null)
-  const [panelHeight, setPanelHeight] = React.useState<number>(0)
-
-  React.useEffect(() => {
-    if (panelRef.current) {
-      setPanelHeight(panelRef.current.offsetHeight)
-    }
-  }, [open, appVersion])
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: 16,
-        right: 0,
-        display: 'flex',
-        alignItems: 'stretch',
-        fontSize: 'var(--type-caption)',
-        color: 'var(--text)',
-        zIndex: 10,
-        userSelect: 'none'
-      }}
-      onMouseLeave={() => setOpen(false)}
-    >
-      {/* Sliding panel */}
-      <div
-        aria-hidden={!open}
-        ref={panelRef}
-        style={{
-          background: 'color-mix(in oklab, var(--accent) 8%, var(--surface))',
-          backdropFilter: open ? 'blur(12px)' : 'none',
-          WebkitBackdropFilter: open ? 'blur(12px)' : 'none',
-          border: '1px solid color-mix(in oklab, var(--accent) 20%, transparent)',
-          borderRight: 'none',
-          borderRadius: '8px 0 0 8px',
-          padding: '10px 16px 10px 18px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 3,
-          minWidth: 200,
-          boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-          transform: open ? 'translateX(0)' : 'translateX(100%)',
-          opacity: open ? 1 : 0,
-          transition: 'transform .25s cubic-bezier(.4,0,.2,1), opacity .2s ease',
-          pointerEvents: open ? 'auto' : 'none'
-        }}
-      >
-        <div
-          style={{ fontWeight: 600, fontSize: 'var(--type-caption)', cursor: 'pointer' }}
-          onClick={() => setShowChangelog(true)}
-          title="Changelog anzeigen"
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setShowChangelog(true) }}
-        >
-          VereinO {appVersion && `(v${appVersion})`} <IconListDetails size={13} aria-hidden="true" />
-        </div>
-        <div style={{ opacity: 0.85 }}>
-          erstellt von{' '}
-          <a
-            href="mailto:hubertoink@outlook.com"
-            style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}
-            title="hubertoink@outlook.com"
-          >
-            Hubertoink
-          </a>
-        </div>
-        <div style={{ fontSize: 'var(--type-badge)', opacity: 0.6, marginTop: 2 }}>© 2025</div>
-      </div>
-      {/* Handle */}
-      <button
-        type="button"
-        aria-label={open ? 'Schließen' : 'Info anzeigen'}
-        aria-expanded={open}
-        onMouseEnter={() => setOpen(true)}
-        onFocus={() => setOpen(true)}
-        onClick={() => setOpen(!open)}
-        style={{
-          background: 'color-mix(in oklab, var(--accent) 40%, var(--surface))',
-          color: 'var(--surface)',
-          width: 34,
-          height: panelHeight || 54,
-          border: '1px solid color-mix(in oklab, var(--accent) 35%, transparent)',
-          borderRadius: '0 8px 8px 0',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
-          fontWeight: 700,
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          outline: 'none'
-        }}
-      >
-        {open ? '×' : '<'}
-      </button>
-
-      {showChangelog && (
-        <ChangelogModal
-          onClose={() => setShowChangelog(false)}
-          appVersion={appVersion}
-        />
-      )}
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { ReactElement } from 'react'
 import { useSidebarFlyoutPosition } from '../hooks/useSidebarFlyoutPosition'
 import ModalHeader from './ModalHeader'
-import { CameraAttachmentButton } from './booking/CameraAttachmentButton'
+import InvoiceUploadArea from './InvoiceUploadArea'
 import { useInvoicePaste } from '../hooks/useInvoicePaste'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TAiInvoiceBatchListOutput } from '../../../electron/main/ipc/schemas'
@@ -345,46 +345,13 @@ export default function InvoiceBatchControl({
             closeOnEscape={false}
           />
           {guidanceFields}
-          <CameraAttachmentButton confirmLabel="Foto für Rechnung verwenden" onFiles={files => openSingleInvoice(Array.from(files))} />
-          <button
-            type="button"
-            className={`invoice-single-upload-flyout__dropzone${singleDragging ? ' is-dragging' : ''}`}
-            onClick={() => singleInputRef.current?.click()}
-            onDragEnter={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              setSingleDragging(true)
-            }}
-            onDragOver={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              setSingleDragging(true)
-            }}
-            onDragLeave={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              if (event.currentTarget === event.target) setSingleDragging(false)
-            }}
-            onDrop={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              setSingleDragging(false)
-              openSingleInvoice(Array.from(event.dataTransfer.files))
-            }}
-          >
-            <span className="invoice-single-upload-flyout__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7" />
-                <path d="M14 2v6h6M8 13h4M8 17h3" />
-                <circle cx="18" cy="18" r="4" />
-                <path d="M18 16v4M16 18h4" />
-              </svg>
-            </span>
-            <strong>Rechnung hier ablegen</strong>
-            <span>oder Datei auswählen · Strg+V zum Einfügen</span>
-            <small>PDF, PNG, JPG oder WebP · maximal 25 MB</small>
-            {singleError && <span className="invoice-single-upload-flyout__error" role="alert">{singleError}</span>}
-          </button>
+          <InvoiceUploadArea
+            dragging={singleDragging}
+            onDraggingChange={setSingleDragging}
+            onChooseFile={() => singleInputRef.current?.click()}
+            onFiles={files => openSingleInvoice(Array.from(files))}
+            error={singleError}
+          />
         </section>
       )}
 

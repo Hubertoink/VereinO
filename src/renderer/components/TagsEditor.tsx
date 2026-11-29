@@ -1,85 +1,128 @@
-import React, { useMemo, useState } from 'react'
+import React, { useId, useMemo, useRef, useState } from 'react'
+import { IconPlus } from '@tabler/icons-react'
 import { getContrastTextColor, resolveTagDisplayColor } from '../utils/tagColors'
 
-export default function TagsEditor({ label, labelAccessory, value, onChange, tagDefs, className, inputRef, disabled = false }: { label?: string; labelAccessory?: React.ReactNode; value: string[]; onChange: (v: string[]) => void; tagDefs: Array<{ id: number; name: string; color?: string | null }>; className?: string; inputRef?: React.Ref<HTMLInputElement>; disabled?: boolean }) {
+type TagsEditorProps = {
+  label?: string
+  labelAccessory?: React.ReactNode
+  value: string[]
+  onChange: (tags: string[]) => void
+  tagDefs: Array<{ id: number; name: string; color?: string | null }>
+  className?: string
+  disabled?: boolean
+}
+
+function tagKey(name: string) {
+  return name.trim().replace(/\s+/g, ' ').normalize('NFC').toLowerCase()
+}
+
+export default function TagsEditor({ label, labelAccessory, value, onChange, tagDefs, className = '', disabled = false }: TagsEditorProps) {
+  const [editing, setEditing] = useState(false)
   const [input, setInput] = useState('')
-  const floatingEditorClass = className?.includes('booking-tags-editor')
-    ? 'booking-tags-editor__control booking-floating-field'
-    : className?.includes('invoice-tags-editor')
-      ? 'invoice-tags-editor__control invoice-floating-field'
-      : null
-  const suggestions = useMemo(() => {
-    const q = input.trim().toLowerCase()
-    return (tagDefs || [])
-      .filter(t => !q || t.name.toLowerCase().includes(q))
-      .slice(0, 32)
-  }, [input, tagDefs])
-  function addTag(name: string) {
-    const n = (name || '').trim()
-    if (!n) return
-    if (!(value || []).includes(n)) onChange([...(value || []), n])
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const firstMatchRef = useRef<HTMLButtonElement>(null)
+  const inputId = useId()
+  const selected = new Set(value.map(tagKey))
+  const options = useMemo(() => {
+    const tags = new Map<string, { name: string; color: string }>()
+    function include(name: string, color?: string | null) {
+      const key = tagKey(name)
+      if (key && !tags.has(key)) tags.set(key, { name: name.trim(), color: color || resolveTagDisplayColor(name)! })
+    }
+    for (const tag of tagDefs) include(tag.name, tag.color)
+    for (const name of value) include(name)
+    return tags
+  }, [tagDefs, value])
+
+  const query = tagKey(input)
+  const matches = Array.from(options).filter(([key]) => key.includes(query))
+  const exactMatch = options.get(query)
+
+  function closeInput() {
+    setEditing(false)
     setInput('')
+    toggleRef.current?.focus()
   }
-  function removeTag(name: string) { onChange((value || []).filter(v => v !== name)) }
-  const colorFor = (name: string) => resolveTagDisplayColor(name, tagDefs)
-  const fieldLabel = label && <label>{label}{labelAccessory}</label>
-  const editorInput = (
-      <div className="input tags-editor-input">
-        {(value || []).map(t => {
-          const bg = colorFor(t) || undefined
-          const fg = getContrastTextColor(bg)
-          return (
-            <span key={t} className="chip" style={{ background: bg, color: bg ? fg : undefined }}>
-              {t}
-              <button className="chip-x" onClick={() => removeTag(t)} aria-label={`Tag ${t} entfernen`} type="button" disabled={disabled}>×</button>
-            </span>
-          )
-        })}
-        <input
-          ref={inputRef}
-          disabled={disabled}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(input) }
-            if (e.key === 'Backspace' && !input && (value || []).length) { removeTag((value || [])[value.length - 1]) }
-          }}
-          placeholder={(value || []).length ? '' : 'Tag hinzufügen…'}
-          className="tags-editor-text-input"
-          aria-label="Neuen Tag hinzufügen"
-        />
-      </div>
-  )
+
+  function selectTag(name: string) {
+    if (!selected.has(tagKey(name))) onChange([...value, name])
+    if (editing) closeInput()
+  }
+
   return (
-    <div className={`field field-full-width ${className || ''}`.trim()}>
-      {floatingEditorClass ? (
-        <div className={floatingEditorClass}>
-          {fieldLabel}
-          {editorInput}
+    <div className={`field field-full-width tags-editor ${className}`.trim()}>
+      <div className="tags-editor__header">
+        {label && <strong>{label}</strong>}
+        <button
+          ref={toggleRef}
+          type="button"
+          className="tags-editor__toggle"
+          aria-label="Tag suchen oder anlegen"
+          title="Tag suchen oder anlegen"
+          aria-expanded={editing}
+          aria-controls={editing ? inputId : undefined}
+          disabled={disabled}
+          onClick={() => editing ? closeInput() : setEditing(true)}
+        >
+          <IconPlus size={16} aria-hidden="true" />
+          {!label && <span>Tag</span>}
+        </button>
+        {labelAccessory && <div className="tags-editor__accessory">{labelAccessory}</div>}
+      </div>
+      {editing && (
+        <div className="tags-editor__entry">
+          <input
+            autoFocus
+            id={inputId}
+            className="input"
+            value={input}
+            disabled={disabled}
+            aria-label="Neuen Tag hinzufügen"
+            placeholder="Tag suchen oder anlegen …"
+            onChange={event => setInput(event.target.value)}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                event.stopPropagation()
+                closeInput()
+              }
+              if (event.key === 'Enter' || event.key === ',') {
+                event.preventDefault()
+                event.stopPropagation()
+                if (!query) return
+                if (exactMatch) selectTag(exactMatch.name)
+                else if (matches.length) firstMatchRef.current?.focus()
+                else selectTag(input.trim())
+              }
+            }}
+          />
+          {query && !exactMatch && (
+            <button type="button" className="btn" disabled={disabled} onClick={() => selectTag(input.trim())} aria-label={`Tag „${input.trim()}“ anlegen`}>
+              Anlegen
+            </button>
+          )}
         </div>
-      ) : (
-        <>
-          {fieldLabel}
-          {editorInput}
-        </>
       )}
-      {suggestions.length > 0 && (
-        <div className="card tags-suggestions" aria-label="Verfügbare Tags">
-          {suggestions.map(s => {
-            const bg = colorFor(s.name) || undefined
-            const fg = getContrastTextColor(bg)
-            const selected = (value || []).some(v => v.toLowerCase() === (s.name || '').toLowerCase())
+      {matches.length > 0 && (
+        <div className="tags-suggestions" role="group" aria-label="Verfügbare Tags">
+          {matches.map(([key, tag], index) => {
+            const active = selected.has(key)
             return (
               <button
-                key={s.id}
+                key={key}
+                ref={index === 0 ? firstMatchRef : undefined}
                 type="button"
-                className={`btn tag-suggestion-btn${bg ? ' tag-has-color' : ''}${selected ? ' tag-suggestion-btn--selected' : ''}`}
-                style={bg ? ({ '--tag-bg': bg, '--tag-fg': fg } as React.CSSProperties) : undefined}
-                onClick={() => selected ? removeTag(s.name) : addTag(s.name)}
+                className="tag-suggestion-btn"
+                style={{ '--tag-bg': tag.color, '--tag-fg': getContrastTextColor(tag.color) } as React.CSSProperties}
+                aria-pressed={active}
+                aria-label={`Tag ${tag.name} ${active ? 'entfernen' : 'hinzufügen'}`}
                 disabled={disabled}
-                aria-pressed={selected}
-                aria-label={selected ? `Tag ${s.name} entfernen` : `Tag ${s.name} hinzufügen`}
-              >{selected ? '✓ ' : ''}{s.name}</button>
+                onClick={() => {
+                  if (active) onChange(value.filter(name => tagKey(name) !== key))
+                  else selectTag(tag.name)
+                }}
+              >{tag.name}</button>
             )
           })}
         </div>

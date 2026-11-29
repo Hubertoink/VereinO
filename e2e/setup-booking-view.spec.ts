@@ -12,8 +12,12 @@ test.beforeAll(async () => {
     window.writes = []; window.preferences = []; window.tagsSaved = []; window.folderChanges = []
     window.failKey = ''; window.failLoad = false; window.cancelPicker = false
     const settings = { 'org.name': 'Testverein', 'org.cashier': 'Alex', 'backup.auto': 'OFF', 'backup.intervalDays': 14 }
-    window.accountWrites = []
+    window.accountWrites = []; window.aiWrites = []
     window.api = {
+      ai: { settings: {
+        get: async (provider = 'openai') => ({ provider, hasApiKey: provider === 'mittwald' }),
+        set: async input => { window.aiWrites.push(input); return { ok: true } }
+      } },
       paymentAccounts: { list: async () => ({ rows: [{ id: 1, name: 'Bank', kind: 'BANK', sortOrder: 1, isActive: 1, openingDate: null, openingCents: null }] }), configureSetup: async changes => { window.accountWrites.push(changes); return { rows: [] } } },
       settings: { get: async ({key}) => { if (window.failLoad) throw new Error('Laden fehlgeschlagen'); return { value: settings[key] } }, set: async value => { if (value.key === window.failKey) throw new Error('Speichern fehlgeschlagen'); window.writes.push(value); settings[value.key] = value.value; return { ok: true } } },
       organizations: { active: async () => ({ organization: { id: 'org1', name: 'Testverein', profile: window.profile || 'NONPROFIT' } }), setAppearance: async value => { window.preferences.push(value); return { success: true } } },
@@ -43,7 +47,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 for (const view of ['plus', 'classic'] as const) {
-  test(`five-step setup applies ${view} only at completion and preserves workflow and columns`, async ({ page }) => {
+  test(`six-step setup applies ${view} only at completion and preserves workflow and columns`, async ({ page }) => {
     await page.getByLabel(/Name der Organisation/).fill('Neuer Vereinsname')
     await page.getByRole('button', { name: 'Weiter', exact: true }).click()
     await page.getByRole('radio', { name: view === 'plus' ? 'Buchungen Plus' : 'Buchungen klassisch' }).check()
@@ -60,6 +64,7 @@ for (const view of ['plus', 'classic'] as const) {
     await expect.poll(() => page.evaluate(() => (window as any).folderChanges.length)).toBe(0)
     await page.getByRole('button', { name: 'Weiter', exact: true }).click()
     await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+    await page.getByRole('button', { name: 'Überspringen', exact: true }).click()
     await expect(page.locator('.setup-review')).toContainText('Neuer Vereinsname')
     await expect.poll(() => page.evaluate(() => (window as any).writes.length)).toBe(0)
     await page.getByText('Starter-Tags hinzufügen').click()
@@ -90,6 +95,7 @@ test('optional signed account openings need a date and are written only at compl
   await page.getByLabel('Kontotyp').selectOption('CASH')
   await page.getByRole('button', {name:'Hinzufügen',exact:true}).click()
   await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await page.getByRole('button', { name: 'Überspringen' }).click()
   expect(await page.evaluate(() => (window as any).accountWrites)).toEqual([])
   await page.getByRole('button', { name: 'VereinO starten', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -117,6 +123,7 @@ test('postponing discards drafts, folder picking is non-mutating and back naviga
 
 test('save failure stays open, never marks completion, and supports retry', async ({ page }) => {
   for (let step = 0; step < 4; step++) await page.getByRole('button', { name: 'Weiter', exact: true }).click()
+  await page.getByRole('button', { name: 'Überspringen' }).click()
   await page.getByText('Starter-Tags hinzufügen').click()
   await page.getByRole('checkbox', { name: 'Spende', exact: true }).check()
   await page.evaluate(() => { (window as any).failKey = 'setup.completed' })
@@ -152,16 +159,17 @@ test('load failure blocks overwriting settings; empty name and canceled picker a
   await expect(page.getByRole('button', { name: 'Weiter', exact: true })).toBeEnabled()
 })
 
-for (const theme of ['light','dark']) test(`all five steps fit small and large windows in ${theme}`, async ({page}) => {
+for (const theme of ['light','dark']) test(`all six steps fit small and large windows in ${theme}`, async ({page}) => {
   await page.evaluate(theme => { document.documentElement.dataset.theme = theme; document.documentElement.dataset.colorTheme = theme === 'light' ? 'professional-light' : 'earthy-tones' },theme)
   for (const width of [1200,390]) {
     await page.setViewportSize({width,height:width === 1200 ? 850 : 650})
-    for(let step=0;step<5;step++) {
+    for(let step=0;step<6;step++) {
       const modal=page.locator('.setup-wizard')
       await expect.poll(() => modal.evaluate(el => {const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight+1 && r.right <= innerWidth+1 && el.scrollWidth <= el.clientWidth+1})).toBe(true)
       await expect(page.locator('.setup-wizard-footer')).toBeInViewport()
-      await expect(page.getByRole('button', {name: /Später einrichten/})).toBeInViewport()
+      await expect(page.getByRole('button', {name: step === 4 ? 'Überspringen' : 'Später einrichten'})).toBeInViewport()
       if(process.env.CAPTURE_SETUP) { await mkdir('release/design/setup-new',{recursive:true}); await modal.screenshot({path:`release/design/setup-new/${theme}-${width}-${step}.png`}) }
+      if(step===4) await page.getByRole('button',{name:'Überspringen'}).click()
       if(step<4) await page.getByRole('button',{name:'Weiter',exact:true}).click()
     }
     await page.getByRole('button',{name:/Willkommen/}).click()
@@ -187,4 +195,38 @@ test('theme selection updates both miniatures using the app palette while leavin
     expect(await page.evaluate(() => (window as any).preferences)).toEqual([])
     if(process.env.CAPTURE_SETUP) await page.locator('.setup-wizard').screenshot({path:`release/design/setup-new/preview-${key}.png`})
   }
+})
+
+test('AI setup stores only the confirmed provider and key on completion', async ({ page }, info) => {
+  const next = page.getByRole('button', { name: 'Weiter', exact: true })
+  for (let i = 0; i < 4; i++) await next.click()
+  const key = page.getByLabel('API-Schlüssel', { exact: true })
+  await expect(key).toHaveAttribute('type', 'password')
+  await expect(next).toBeDisabled()
+  await page.locator('.setup-wizard').screenshot({ path: info.outputPath('ki-einrichten.png') })
+  await key.fill('discarded-example')
+  await page.getByLabel('KI-Anbieter').selectOption('anthropic')
+  await expect(key).toHaveValue('')
+  await key.fill('example-credential')
+  await next.click()
+  await expect(page.locator('.setup-review')).toContainText('Claude (Anthropic)')
+  await expect(page.locator('.setup-review')).not.toContainText('example-credential')
+  expect(await page.evaluate(() => (window as any).aiWrites)).toEqual([])
+  await page.getByRole('button', { name: 'VereinO starten' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as any).aiWrites)).toEqual([{ provider: 'anthropic', apiKey: 'example-credential' }])
+})
+
+test('skipping discards entered secrets and preserves existing provider credentials', async ({ page }) => {
+  const next = page.getByRole('button', { name: 'Weiter', exact: true })
+  for (let i = 0; i < 4; i++) await next.click()
+  await page.getByLabel('KI-Anbieter').selectOption('mittwald')
+  await expect(page.getByText(/Ein Schlüssel ist bereits hinterlegt/)).toBeVisible()
+  await expect(next).toBeEnabled()
+  await page.getByLabel('API-Schlüssel', { exact: true }).fill('discarded-example')
+  await page.getByRole('button', { name: 'Überspringen' }).click()
+  await expect(page.locator('.setup-review')).toContainText('Übersprungen')
+  await page.getByRole('button', { name: 'VereinO starten' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as any).aiWrites)).toEqual([])
 })

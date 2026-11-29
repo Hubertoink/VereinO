@@ -11,6 +11,7 @@ test.beforeAll(async () => {
       [
         'src/renderer/styles.css',
         'src/renderer/components/modalHeader.css',
+        'src/renderer/components/compactPopover.css',
         'src/renderer/views/Settings/settings.css'
       ].map((file) => fs.readFile(file, 'utf8'))
     )
@@ -59,7 +60,7 @@ test.beforeAll(async () => {
         const [state,setState]=React.useState(initial)
         const setters=React.useMemo(()=>Object.fromEntries(Object.keys(initial).map(key=>['set'+key[0].toUpperCase()+key.slice(1),value=>setState(old=>({...old,[key]:typeof value==='function'?value(old[key]):value}))])),[])
         window.preferences=state
-        return <SettingsView {...state} {...setters} defaultCols={initial.cols} defaultOrder={initial.order} labelForCol={key=>labels[key]||key} notify={notify} bumpDataVersion={()=>{}} openSetupWizard={()=>{window.setupOpened=true}} />
+        return <SettingsView {...state} {...setters} appLogo="/Icon.ico" defaultCols={initial.cols} defaultOrder={initial.order} labelForCol={key=>labels[key]||key} notify={notify} bumpDataVersion={()=>{}} openSetupWizard={()=>{window.setupOpened=true}} />
       }
       createRoot(document.getElementById('root')).render(<ToastProvider><Fixture /></ToastProvider>)
     `
@@ -78,6 +79,7 @@ test.beforeAll(async () => {
 async function openSettings(page: Page, profile = 'GENERAL', theme = 'earthy-tones') {
   await page.route('http://settings-design.test/**', async (route) => {
     const url = new URL(route.request().url())
+    if (url.pathname === '/Icon.ico') return route.fulfill({ path: 'build/Icon.ico', contentType: 'image/x-icon' })
     if (url.pathname.startsWith('/assets/') && !url.pathname.includes('..')) {
       const file = path.join(process.cwd(), 'src/renderer', decodeURIComponent(url.pathname))
       return route.fulfill({
@@ -107,6 +109,28 @@ async function selectPane(page: Page, tile: string) {
     tile
   )
 }
+
+test('settings logo opens developer credits, project links and changelog', async ({ page }) => {
+  await openSettings(page)
+  const logo = page.getByRole('button', { name: 'Über VereinO' })
+  const about = page.getByRole('dialog', { name: 'Über VereinO' })
+  await expect(page.getByRole('button', { name: 'Info anzeigen' })).toHaveCount(0)
+  await expect.poll(() => logo.locator('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await logo.hover()
+  await expect(about).toHaveCount(0)
+  await logo.click()
+  await expect(about.getByText('Nikolas Häfner (Hubertoink)')).toBeVisible()
+  await expect(about.getByRole('link', { name: 'hubertoink@outlook.com' })).toHaveAttribute('href', 'mailto:hubertoink@outlook.com')
+  await expect(about.getByRole('link', { name: 'GitHub-Repository' })).toHaveAttribute('href', 'https://github.com/Hubertoink/VereinO')
+  await expect(about.getByRole('link', { name: 'VereinO-Website' })).toHaveAttribute('href', 'http://vereino.stato-okja.de/')
+  await about.getByRole('button', { name: 'Changelog v4.15.2' }).click()
+  const changelog = page.getByRole('dialog', { name: 'Changelog' })
+  await expect(changelog.getByText('Hubertoink', { exact: true })).toBeVisible()
+  await expect(changelog.getByRole('link', { name: 'hubertoink@outlook.com' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(changelog).toHaveCount(0)
+  await expect(logo).toBeFocused()
+})
 
 test('opening voucher number alone previews the signed amount and actual date before conversion', async ({ page }) => {
   await openSettings(page)
@@ -251,4 +275,54 @@ test('general budget management offers members as an optional navigation module'
   expect(await page.evaluate(() => (window as any).preferences.visibleNavItems)).toContain('Mitglieder')
   await toggle.uncheck()
   expect(await page.evaluate(() => (window as any).preferences.visibleNavItems)).not.toContain('Mitglieder')
+})
+
+test('settings exposes setup beside Verwaltung and donation info icons stay centered on hover', async ({ page }, info) => {
+  await openSettings(page, 'NONPROFIT')
+  const navigation = page.getByRole('group', { name: 'Einstellungsbereiche' })
+  const setup = navigation.getByRole('button', { name: 'Einrichtungsassistent' })
+  await setup.click()
+  expect(await page.evaluate(() => (window as any).setupOpened)).toBe(true)
+  await selectPane(page, 'donations')
+  await navigation.screenshot({ path: info.outputPath('einstellungsmenue.png') })
+  await page.mouse.move(0, 0)
+  await page.getByRole('button', { name: /Bescheinigung anlegen/ }).press('Enter')
+  const icons = page.locator('.donations-info-btn')
+  await expect(icons).toHaveCount(5)
+  const section = page.locator('.donations-modal-section').filter({ has: icons.first() })
+  await section.scrollIntoViewIfNeeded()
+  await expect(section.locator('button:hover')).toHaveCount(0)
+  await section.screenshot({ path: info.outputPath('bescheinigung-ohne-hover.png'), animations: 'disabled' })
+  const centers = await icons.evaluateAll(buttons => buttons.map(button => {
+    const { x, y, width, height } = button.getBoundingClientRect()
+    return { x: x + width / 2, y: y + height / 2 }
+  }))
+  // Check both columns before hovering any button, including rows with wrapped text.
+  expect(Math.abs(centers[0].y - centers[1].y)).toBeLessThan(1)
+  expect(Math.abs(centers[2].y - centers[3].y)).toBeLessThan(1)
+  expect(Math.abs(centers[0].x - centers[2].x)).toBeLessThan(1)
+  expect(Math.abs(centers[1].x - centers[3].x)).toBeLessThan(1)
+  for (const icon of await icons.all()) {
+    await icon.scrollIntoViewIfNeeded()
+    const geometry = () => icon.evaluate(button => {
+      const rect = button.getBoundingClientRect()
+      const text = button.previousElementSibling!.querySelector('span')!.getBoundingClientRect()
+      const glyph = button.querySelector('svg')!.getBoundingClientRect()
+      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+        textOffset: (text.y + text.height / 2) - (rect.y + rect.height / 2),
+        iconOffset: (glyph.x + glyph.width / 2) - (rect.x + rect.width / 2),
+        iconVerticalOffset: (glyph.y + glyph.height / 2) - (rect.y + rect.height / 2) }
+    })
+    const before = await geometry()
+    expect(Math.abs(before.textOffset)).toBeLessThan(1)
+    expect(Math.abs(before.iconOffset)).toBeLessThan(1)
+    expect(Math.abs(before.iconVerticalOffset)).toBeLessThan(1)
+    await icon.hover()
+    expect(await geometry()).toEqual(before)
+  }
+  const waiver = page.getByRole('checkbox', { name: 'Verzicht auf Aufwendungserstattung' })
+  const previouslyChecked = await waiver.isChecked()
+  await icons.first().click()
+  await expect(page.locator('.donations-info-modal')).toBeVisible()
+  expect(await waiver.isChecked()).toBe(previouslyChecked)
 })

@@ -17,7 +17,8 @@ let mockProvider = 'openai'
 const mockCallTool = jest.fn()
 const mockHost = {
   listTools: async () => [{ name: 'reports_answer', description: 'Finanzauswertung', annotations: { readOnlyHint: true } }, { name: 'reports_summary', annotations: { readOnlyHint: true } }],
-  readResource: async () => ({ contents: [] }), getAgentInstructions: async () => '', providerToolDefinitions: async () => [],
+  readResource: async () => ({ contents: [] }), getAgentInstructions: async () => '',
+  providerToolDefinitions: async (): Promise<Array<{ name: string; parameters: Record<string, unknown> }>> => [],
   callTool: mockCallTool, close: jest.fn(async () => {})
 }
 const call = (name = 'reports_answer') => ({ id: 'response', output: [{ type: 'function_call', name, arguments: JSON.stringify({ question: 'Wie läuft es finanziell?', from: '2026-08-01', to: '2026-08-31' }), call_id: 'call' }] })
@@ -55,6 +56,42 @@ test('structured report survives an empty final response and repeated read calls
   expect(feedback.report.datasets).toBeUndefined()
 })
 
+test('rules can be read first and the full tool catalog remains available after a duplicate', async () => {
+  const names = ['memory_list', 'master_data_list']
+  const catalog = jest.spyOn(mockHost, 'listTools').mockResolvedValue(names.map(name => ({ name, description: name, annotations: { readOnlyHint: true } })))
+  const provider = jest.spyOn(mockHost, 'providerToolDefinitions').mockResolvedValue(names.map(name => ({ name, parameters: {} })))
+  const lookup = (name: string, id: number) => ({ id: String(id), output: [{ type: 'function_call', name, arguments: '{}', call_id: String(id) }] })
+  const ranking = 'Buchungs-Tags nach Anzahl zugeordneter Buchungen\n- Spende (4)'
+  try {
+    mockCreate.mockResolvedValueOnce(lookup('memory_list', 1)).mockResolvedValueOnce(lookup('memory_list', 2))
+      .mockResolvedValueOnce(lookup('master_data_list', 3)).mockResolvedValueOnce({ output_text: '' })
+      .mockResolvedValueOnce({ output_text: '' })
+    mockCallTool.mockResolvedValueOnce({ agentResult: { ok: true, data: { rows: [] } }, mcpResult: {} })
+      .mockResolvedValueOnce({ agentResult: { ok: true, answerText: ranking }, mcpResult: {} })
+    const result = await runAiAgent({ prompt: 'Welche Tags haben die häufigste Zuordnung?', context: {} })
+    expect(mockCallTool.mock.calls.map(([name]) => name)).toEqual(names)
+    expect(mockCreate.mock.calls[2][0].tools.map((tool: { name: string }) => tool.name)).toEqual(names)
+    expect(mockCreate.mock.calls[3][0].tools.map((tool: { name: string }) => tool.name)).toEqual(names)
+    expect(result.answer).toEqual(ranking)
+  } finally {
+    catalog.mockRestore()
+    provider.mockRestore()
+  }
+})
+
+test('a read with different filters still runs after a repeat, and only consecutive identical retries end early', async () => {
+  const read = (id: number, month: string) => ({
+    id: String(id), output: [{ type: 'function_call', name: 'reports_summary', arguments: JSON.stringify({ month }), call_id: String(id) }]
+  })
+  for (const [id, month] of ['Jan', 'Jan', 'Feb', 'Feb', 'Feb'].entries()) mockCreate.mockResolvedValueOnce(read(id, month))
+  mockCreate.mockResolvedValueOnce({ output_text: 'Beide Monate ausgewertet.' })
+  mockCallTool.mockResolvedValue({ agentResult: { ok: true, data: { income: 12 } }, mcpResult: {} })
+  const result = await runAiAgent({ prompt: 'Vergleiche Januar und Februar.', context: {}, maxSteps: 8 })
+  expect(mockCallTool.mock.calls.map(([, args]) => args)).toEqual([{ month: 'Jan' }, { month: 'Feb' }])
+  expect(mockCreate.mock.calls[5][0]).toMatchObject({ tool_choice: 'none', input: [expect.objectContaining({ call_id: '4' }), expect.anything()] })
+  expect(result.answer).toBe('Beide Monate ausgewertet.')
+})
+
 test('a tool call at the step limit receives an explicit finalization with tools disabled', async () => {
   mockCreate.mockResolvedValueOnce(call('reports_summary')).mockResolvedValueOnce(call('reports_summary')).mockResolvedValueOnce({ output_text: 'Die Ausgaben betragen 119 €.' })
   mockCallTool.mockResolvedValue({ agentResult: { ok: true, data: { expense: 119 } }, mcpResult: {} })
@@ -64,6 +101,18 @@ test('a tool call at the step limit receives an explicit finalization with tools
   expect(mockCallTool).toHaveBeenCalledTimes(1)
   expect(result.answer).toBe('Die Ausgaben betragen 119 €.')
   expect(result.answer).not.toContain('Daten geprüft')
+})
+
+test('alternating already answered queries trigger one recovery opportunity before finalization', async () => {
+  for (const name of ['reports_summary', 'reports_answer', 'reports_summary', 'reports_answer']) {
+    mockCreate.mockResolvedValueOnce(call(name))
+  }
+  mockCreate.mockResolvedValueOnce({ output_text: 'Auswertung abgeschlossen.' })
+  mockCallTool.mockResolvedValue({ agentResult: { ok: true, data: {} }, mcpResult: {} })
+  await runAiAgent({ prompt: 'Vergleiche die Berichte.', context: {}, maxSteps: 8 })
+  expect(mockCallTool).toHaveBeenCalledTimes(2)
+  expect(mockCreate.mock.calls[3][0].input.at(-1)).toMatchObject({ content: expect.stringContaining('Welche Information fehlt') })
+  expect(mockCreate.mock.calls[4][0].tool_choice).toBe('none')
 })
 
 test('a graphical report does not swallow the answer to additional parts of a free-form request', async () => {
