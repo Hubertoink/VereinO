@@ -1485,6 +1485,7 @@ export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
     const parsed = ReportsCashBalanceInput.parse(payload)
     const res = cashBalance({
       includeOpenings: parsed.includeOpenings,
+      movementsFrom: parsed.movementsFrom,
       from: parsed.from,
       to: parsed.to,
       sphere: parsed.sphere as any,

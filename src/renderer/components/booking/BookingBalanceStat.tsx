@@ -17,7 +17,7 @@ export default function BookingBalanceStat(props: Props) {
     const title = isPeriod ? 'Saldo im gewählten Zeitraum' : `${label} am ${props.date}`
     const amounts = isPeriod
         ? [['Einnahmen', props.income], ['Ausgaben', -props.expense]] as const
-        : props.position ? [['Anfangsbestand bis zum Stichtag', props.position.opening], ['Kontobewegungen bis zum Stichtag', props.position.saldo - props.position.opening]] as const : []
+        : props.position ? [['Anfangsbestand bis zum Stichtag', props.position.opening], [props.position.movementsFrom ? `Kontobewegungen ab ${new Intl.DateTimeFormat('de-DE').format(new Date(props.position.movementsFrom + 'T12:00:00'))} bis zum Stichtag` : 'Kontobewegungen bis zum Stichtag', props.position.saldo - props.position.opening]] as const : []
     const accounts = isPeriod
         ? props.accounts?.flatMap(a => a.bookingNet == null ? [] : [{ id: a.accountId, name: a.key, value: a.bookingNet, color: a.color }])
         : props.position?.accounts?.map(a => ({ ...a, value: a.balance }))

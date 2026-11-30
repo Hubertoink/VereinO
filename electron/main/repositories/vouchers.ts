@@ -1592,7 +1592,7 @@ export function clearAllVouchers() {
     })
 }
 
-export function cashBalance(params: { includeOpenings?: boolean; from?: string; to?: string; sphere?: 'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB'; budgetId?: number; paymentAccountId?: number | null }) {
+export function cashBalance(params: { includeOpenings?: boolean; movementsFrom?: string; from?: string; to?: string; sphere?: 'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB'; budgetId?: number; paymentAccountId?: number | null }) {
     const d = getDb()
     const to = params.to ?? new Date().toISOString().slice(0, 10)
     // Wenn 'from' übergeben wird, nutze es; sonst gesamter Zeitraum (kein Untergrenze)
@@ -1600,6 +1600,8 @@ export function cashBalance(params: { includeOpenings?: boolean; from?: string; 
     const wh: string[] = ["v.date <= @to"]
     const bind: Record<string, any> = { to }
     if (from) { wh.push('v.date >= @from'); bind.from = from }
+    // Working-year isolation limits movements, while configured opening balances remain available.
+    if (params.movementsFrom) { wh.push('v.date >= @movementsFrom'); bind.movementsFrom = params.movementsFrom }
     if (params.sphere) { wh.push('v.sphere = @sphere'); bind.sphere = params.sphere }
 
     const budgetId = (typeof params.budgetId === 'number' && Number.isFinite(params.budgetId)) ? params.budgetId : undefined

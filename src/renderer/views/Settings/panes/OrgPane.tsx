@@ -1,4 +1,5 @@
 import { SettingsPageHeader, SettingsSection } from '../components'
+import WorkYearSettings from '../components/WorkYearSettings'
 import { switchOrganizationWithTransition } from '../../../utils/organizationTransition'
 import React from 'react'
 import { OrgPaneProps } from '../types'
@@ -304,6 +305,7 @@ export function OrgPane({ notify }: OrgPaneProps) {
         </button>
       </div>
 
+      {profile === 'GENERAL' && <WorkYearSettings />}
       {profile === 'GENERAL' && (
         <div style={{ paddingBottom: 16, borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div><strong><IconTags size={16} aria-hidden="true" /> Kategorien</strong><div className="helper">Kategorien, Farben und Zeichen werden in einem eigenen Bereich verwaltet.</div></div>

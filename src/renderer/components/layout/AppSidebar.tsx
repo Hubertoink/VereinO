@@ -16,6 +16,7 @@ export function AppSidebar(props: SideNavProps) {
   }, [])
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 1050px)').matches)
   const [overlayOpen, setOverlayOpen] = useState(false)
+  useEffect(() => { setOverlayOpen(false) }, [props.activePage])
   const aside = useRef<HTMLElement>(null)
   const collapsed = narrow ? !overlayOpen : props.collapsed
   useEffect(() => {

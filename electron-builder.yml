@@ -1,6 +1,6 @@
 appId: org.verein.finanzplaner
 productName: VereinO
-buildVersion: 5.8.0
+buildVersion: 6.0.0
 icon: build/icon.png
 files:
   - dist/**

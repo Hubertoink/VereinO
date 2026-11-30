@@ -1,4 +1,6 @@
 import BookingBalanceStat from '../../components/booking/BookingBalanceStat'
+import { useWorkYear } from '../../context/WorkYearContext'
+import { workYearRange } from '../../utils/workYear'
 import YearRangeSelect from '../../components/common/YearRangeSelect'
 import { accountPositionAt, type CashBalance } from '../../utils/accountBalance'
 import { openingLabel } from '../../utils/accountOpening'
@@ -72,7 +74,9 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
         if (tab.right > container.right) strip.scrollLeft += tab.right - container.right
         else if (tab.left < container.left) strip.scrollLeft -= container.left - tab.left
     }, [activeDraftId, bookingDraftTabs.length, showBookingDraftTabs])
-    const [filters, setFilters] = useState<Filter>(() => ({ ...emptyFilters, ...externalFilters, from: calendarSelection.from, to: calendarSelection.to }))
+    const workYear = useWorkYear()
+    const [localFilters, setFilters] = useState<Filter>(() => ({ ...emptyFilters, ...externalFilters, from: calendarSelection.from, to: calendarSelection.to }))
+    const filters = { ...localFilters, ...workYearRange(workYear.activeYear, localFilters.from, localFilters.to) }
     const [stornoPairIds, setStornoPairIds] = useState<[number, number] | null>(null)
     const q = useDebouncedValue(filters.q.trim(), 250)
     const batchNotify = useCallback((type: 'info' | 'success' | 'error' | 'warn', message: string) => notify(type === 'warn' ? 'info' : type, message), [notify])
@@ -82,7 +86,7 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
         if (generalProfile) void window.api.classifications.primary.list().then(result => { if (alive) setClassifications(result.values) }).catch(() => { if (alive) notify('error', 'Kategorien konnten nicht geladen werden.') })
         return () => { alive = false }
     }, [generalProfile, notify])
-    const [month, setMonth] = useState(() => calendarSelection.month)
+    const [month, setMonth] = useState(() => workYear.activeYear ? `${workYear.activeYear}-${calendarSelection.month.slice(5)}` : calendarSelection.month)
     const lastJumpRevision = useRef(jumpRevision)
     useEffect(() => {
         onCalendarSelectionChange({ month, from: filters.from, to: filters.to })
@@ -105,7 +109,7 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
     }, [])
     const [total, setTotal] = useState(0)
     const [summary, setSummary] = useState<{ byType: Array<{ key: string; gross: number }>; accounts?: { accountId: number | null; key: string; bookingNet?: number; color?: string | null }[]; cutoff?: string; accountId?: number } | null>(null)
-    const [position, setPosition] = useState<{ cutoff: string; balances: CashBalance } | null>(null)
+    const [position, setPosition] = useState<{ cutoff: string; movementsFrom?: string; balances: CashBalance } | null>(null)
     const [selected, setSelected] = useState<BookingPlusRow | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -180,7 +184,8 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
     }, [month, revision])
     const visibleMonthRange = monthRange(month)
     const monthSelected = filters.from === visibleMonthRange.from && filters.to === visibleMonthRange.to
-    const allDates = !filters.from && !filters.to
+    const yearRange = workYearRange(workYear.activeYear)
+    const allDates = filters.from === yearRange.from && filters.to === yearRange.to
     const clearDates = () => { setStornoPairIds(null); setFilters(current => ({ ...current, from: '', to: '' })); setPage(1) }
     const selectMonth = () => { setStornoPairIds(null); if (monthSelected) clearDates(); else { setFilters(current => ({ ...current, ...visibleMonthRange })); setPage(1) } }
     const payload = useMemo(() => stornoPairIds ? { voucherIds: stornoPairIds } : ({
@@ -200,12 +205,12 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
     useEffect(() => {
         let alive = true
         if (balanceCutoff) {
-            void window.api.reports.cashBalance({ to: balanceCutoff }).then(balances => {
-                if (alive) setPosition({ cutoff: balanceCutoff, balances })
+            void window.api.reports.cashBalance({ to: balanceCutoff, movementsFrom: workYear.movementsFrom }).then(balances => {
+                if (alive) setPosition({ cutoff: balanceCutoff, movementsFrom: workYear.movementsFrom, balances })
             }).catch((cause: unknown) => { if (alive) { setPosition(null); console.error('Kontostand konnte nicht geladen werden.', cause) } })
         }
         return () => { alive = false }
-    }, [balanceCutoff, revision])
+    }, [balanceCutoff, revision, workYear.movementsFrom])
     useEffect(() => {
         let alive = true
         if (invalidRange) { setLoading(false); return }
@@ -287,6 +292,7 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
     const selectRow = (row: BookingPlusRow, button?: HTMLElement, openInfo = false) => { if (metaEditing) { notify('info', 'Bitte die Bearbeitung zuerst speichern oder abbrechen.'); return }; setSelected(row); setDetailOpen(true); if (openInfo) setInfoOpen(true); setSimilarTo(null); lastRowButton.current = button || null }
     const changeMonth = (offset: number) => {
         const date = new Date(`${month}-01T12:00:00`); date.setMonth(date.getMonth() + offset)
+        if (workYear.activeYear && date.getFullYear() !== workYear.activeYear) return
         setMonth(isoDate(date).slice(0, 7))
     }
     const edit = async () => {
@@ -327,10 +333,14 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
     }
     const income = summary?.byType.find(item => item.key === 'IN')?.gross || 0
     const expense = summary?.byType.find(item => item.key === 'OUT')?.gross || 0
-    const accountPosition = summary?.cutoff && position?.cutoff === summary.cutoff
-        ? accountPositionAt(position.balances, paymentAccounts, { to: summary.cutoff, paymentAccountId: summary.accountId })
+    const accountPosition = summary?.cutoff && position?.cutoff === summary.cutoff && position.movementsFrom === workYear.movementsFrom
+        ? accountPositionAt(position.balances, paymentAccounts, { to: summary.cutoff, movementsFrom: workYear.movementsFrom, paymentAccountId: summary.accountId })
         : undefined
-    const hasActiveFilters = !!stornoPairIds || Object.values(filters).some(value => value.trim())
+    const activeFilterKeys = (Object.keys(filters) as Array<keyof Filter>).filter(key => filters[key]
+        && !(key === 'from' && filters.from === yearRange.from)
+        && !(key === 'to' && filters.to === yearRange.to)
+        && !(generalProfile && key === 'sphere') && !(!generalProfile && key === 'classification'))
+    const hasActiveFilters = !!stornoPairIds || activeFilterKeys.length > 0
     const classificationLabel = (row: BookingPlusRow) => generalProfile ? row.primaryClassificationName || '—' : spheres[row.sphere]
     const paymentBadge = (row: BookingPlusRow) => {
         const badge = (label: string, kind: BookingPlusRow['paymentAccountKind'], method: BookingPlusRow['paymentMethod'], color?: string | null) => <span className="bp-payment-badge" style={{ borderColor: color || undefined }}><span className="bp-payment-icon">{kind === 'PAYPAL' ? <IconPayPal size={14} color={color || undefined} /> : kind === 'CASH' || method === 'BAR' ? <IconCash size={14} color={color || undefined} /> : <IconBank size={14} color={color || undefined} />}</span><span>{label}</span></span>
@@ -423,11 +433,12 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
         earmark: activeEarmark?.name, tag: filters.tag
     }
     const monthLabel = new Date(`${month}-01T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })
-    const activeFilterCount = [filters.type, generalProfile ? filters.classification : filters.sphere, filters.account, filters.tag, filters.budget, filters.earmark, filters.from || filters.to].filter(Boolean).length
+    const activeFilterCount = [filters.type, generalProfile ? filters.classification : filters.sphere, filters.account, filters.tag, filters.budget, filters.earmark, !allDates].filter(Boolean).length
     const navigateMonth = (offset: number) => {
         setStornoPairIds(null)
         const date = new Date(`${month}-01T12:00:00`)
         date.setMonth(date.getMonth() + offset)
+        if (workYear.activeYear && date.getFullYear() !== workYear.activeYear) return
         const next = isoDate(date).slice(0, 7)
         setMonth(next)
         setFilters(current => ({ ...current, ...monthRange(next) }))
@@ -435,9 +446,9 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
     }
     const calendarContent = (
                 <section className="bp-calendar" aria-label="Kalender">
-                    <div className="bp-calendar-heading"><button className="btn ghost" aria-label="Vorheriger Monat" onClick={() => changeMonth(-1)}><IconChevronLeft size={16} /></button><button className={`bp-month-select${monthSelected ? ' is-active' : ''}`} aria-pressed={monthSelected} title="Monat filtern / Monatsfilter aufheben" onClick={selectMonth}>{new Date(`${month}-01T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</button><button className="btn ghost" aria-label="Nächster Monat" onClick={() => changeMonth(1)}><IconChevronRight size={16} /></button></div>
+                    <div className="bp-calendar-heading"><button className="btn ghost" aria-label="Vorheriger Monat" disabled={!!workYear.activeYear && month <= `${workYear.activeYear}-01`} onClick={() => changeMonth(-1)}><IconChevronLeft size={16} /></button><button className={`bp-month-select${monthSelected ? ' is-active' : ''}`} aria-pressed={monthSelected} title="Monat filtern / Monatsfilter aufheben" onClick={selectMonth}>{new Date(`${month}-01T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</button><button className="btn ghost" aria-label="Nächster Monat" disabled={!!workYear.activeYear && month >= `${workYear.activeYear}-12`} onClick={() => changeMonth(1)}><IconChevronRight size={16} /></button></div>
                     <div className="bp-days">{['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(day => <span className="bp-weekday" key={day}>{day}</span>)}{calendarDays(month).map((day, index) => day ? <button key={day} className={`${filters.from === day && filters.to === day ? 'is-selected' : ''} ${day === isoDate(new Date()) ? 'is-today' : ''}`} aria-label={`${prettyDate(day)}${receiptDays.has(day) ? ' · Buchungen vorhanden' : ''}`} title={receiptDays.has(day) ? 'An diesem Tag gibt es Buchungen' : undefined} aria-pressed={filters.from === day && filters.to === day} onClick={() => { if (filters.from === day && filters.to === day) clearDates(); else { setStornoPairIds(null); setFilters(current => ({ ...current, from: day, to: day })); setPage(1) } }}>{Number(day.slice(-2))}{receiptDays.has(day) && <span className="bp-receipt-dot" aria-hidden="true" />}</button> : <span key={`empty-${index}`} />)}</div>
-                    <button className={`btn ghost bp-all-dates${allDates ? ' is-active' : ''}`} aria-pressed={allDates} onClick={clearDates}>Gesamter Verlauf</button>
+                    <button className={`btn ghost bp-all-dates${allDates ? ' is-active' : ''}`} aria-pressed={allDates} onClick={clearDates}>{workYear.activeYear ? 'Ganzes Arbeitsjahr' : 'Gesamter Verlauf'}</button>
                     <div className="bp-calendar-legend">{calendarState === 'loading' ? 'Buchungstage werden geladen …' : calendarState === 'error' ? <button className="btn ghost" onClick={refresh}>Buchungstage erneut laden</button> : <><span className="bp-receipt-dot" />Tag mit Buchungen · unabhängig von Filtern</>}</div>
                 </section>
     )
@@ -469,15 +480,15 @@ export default function BookingsPlusView({ yearsAvail = [], showCreationActions 
             <div className="bp-toolbar">
                 <div className="bp-browse-tools">
                     <div className="bp-month-navigation" role="group" aria-label="Monatsnavigation">
-                        <button type="button" className="btn ghost" aria-label="Vorheriger Monat" onClick={() => navigateMonth(-1)}><IconChevronLeft size={16} /></button>
+                        <button type="button" className="btn ghost" aria-label="Vorheriger Monat" disabled={!!workYear.activeYear && month <= `${workYear.activeYear}-01`} onClick={() => navigateMonth(-1)}><IconChevronLeft size={16} /></button>
                         <BookingDetailPopover label="Kalender öffnen" trigger={<><IconCalendar size={16} /><span>{monthLabel}</span></>} triggerClassName="bp-month-trigger" panelClassName="bp-calendar-popover">{calendarContent}</BookingDetailPopover>
-                        <button type="button" className="btn ghost" aria-label="Nächster Monat" onClick={() => navigateMonth(1)}><IconChevronRight size={16} /></button>
+                        <button type="button" className="btn ghost" aria-label="Nächster Monat" disabled={!!workYear.activeYear && month >= `${workYear.activeYear}-12`} onClick={() => navigateMonth(1)}><IconChevronRight size={16} /></button>
                     </div>
                     <BookingDetailPopover label="Buchungsfilter" trigger={<><IconFilter size={16} /><span>Filter</span>{activeFilterCount > 0 && <span className="bp-filter-count">{activeFilterCount}</span>}</>} triggerClassName="bp-filter-trigger" panelClassName="bp-filters-popover">{filterContent}</BookingDetailPopover>
                 </div>
                 {showCreationActions && <div className="bp-invoice-tools"><button className="btn primary bp-new" onClick={onNewBooking}><IconPlus size={19} />Neue Buchung</button><InvoiceBatchControl variant="inline" onNewInvoice={onNewInvoice} onReview={onReviewInvoice} notify={batchNotify} paymentAccounts={paymentAccounts} /></div>}
             </div>
-            <div className="booking-filter-summary" aria-label="Aktive Buchungsfilter">{hasActiveFilters && <span>Aktive Filter:</span>}{stornoPairIds && <button type="button" aria-label="Original + Storno: Filter entfernen" onClick={() => { setStornoPairIds(null); setPage(1) }}>Original + Storno <span aria-hidden="true">×</span></button>}{(Object.keys(filters) as Array<keyof Filter>).filter(key => filters[key] && !(generalProfile && key === 'sphere') && !(!generalProfile && key === 'classification')).map(key => {
+            <div className="booking-filter-summary" aria-label="Aktive Buchungsfilter">{hasActiveFilters && <span>Aktive Filter:</span>}{stornoPairIds && <button type="button" aria-label="Original + Storno: Filter entfernen" onClick={() => { setStornoPairIds(null); setPage(1) }}>Original + Storno <span aria-hidden="true">×</span></button>}{activeFilterKeys.map(key => {
                 const color = activeFilterColors[key]
                 return <button type="button" key={key} style={color ? { background: color, borderColor: color, color: getContrastTextColor(color) } : undefined} aria-label={`${activeFilterLabels[key] || filters[key]}: Filter entfernen`} onClick={() => update(key, '')}>{key === 'account' && activePaymentAccount && paymentFilterIcon(activePaymentAccount, true)}{activeFilterLabels[key] || filters[key]} <span aria-hidden="true">×</span></button>
             })}</div>

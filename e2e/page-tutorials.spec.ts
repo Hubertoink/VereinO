@@ -212,3 +212,33 @@ test('tutorial placement keeps its control free at edges and after resizing', as
   await page.getByRole('button', { name: 'Zur Übersicht', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Buchungen kennenlernen' })).toBeVisible()
 })
+
+test('classic booking tutorials stay below the sticky app header', async ({ page }, testInfo) => {
+  await mount(page, true)
+  // Include the app shell: the navigation alone does not reproduce its higher stacking layer.
+  await page.locator('.top-nav').evaluate(node => {
+    const header = document.createElement('header')
+    header.className = 'app-header'
+    header.style.height = '88px'
+    node.before(header)
+    header.append(node)
+  })
+  await expect(page.getByRole('heading', { name: 'Deine Buchungsansicht' })).toBeVisible()
+  const fitsBelowHeader = async () => {
+    const card = await page.locator('.page-help-card').boundingBox()
+    const header = await page.locator('.app-header').boundingBox()
+    const viewport = page.viewportSize()!
+    return !!card && !!header && card.y >= header.y + header.height + 12 && card.y + card.height <= viewport.height - 12
+  }
+  await expect.poll(fitsBelowHeader).toBe(true)
+  await page.getByRole('button', { name: 'Nicht mehr anzeigen' }).click()
+  await help(page)
+  await page.getByRole('button', { name: 'Die Tabelle passend einrichten', exact: true }).click()
+  await expect.poll(fitsBelowHeader).toBe(true)
+  await page.setViewportSize({ width: 390, height: 360 })
+  await page.locator('.app-header').evaluate(node => { (node as HTMLElement).style.height = '110px' })
+  await expect.poll(fitsBelowHeader).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('classic-help-below-header.png') })
+  await page.getByRole('button', { name: 'Zur Übersicht', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Buchungen kennenlernen' })).toBeVisible()
+})

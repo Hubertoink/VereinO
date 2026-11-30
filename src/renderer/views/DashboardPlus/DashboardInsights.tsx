@@ -3,6 +3,7 @@ import DashboardBindings from './DashboardBindings'
 import { useEffect, useState } from 'react';
 import type { RendererApi } from '../../../types/api'
 import HoverTooltip from '../../components/common/HoverTooltip'
+import { useWorkYear } from '../../context/WorkYearContext'
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 const colors = ['var(--accent)', 'color-mix(in srgb, var(--accent) 55%, var(--success))', 'var(--success)', 'var(--warning)', 'color-mix(in srgb, var(--accent) 65%, var(--text))', 'color-mix(in srgb, var(--accent) 45%, var(--danger))']
 const names: Record<string, string> = { IDEELL: 'Ideell', ZWECK: 'Zweckbetrieb', VERMOEGEN: 'Vermögen', WGB: 'Wirtschaftlich' }
@@ -10,6 +11,7 @@ type Budget = Awaited<ReturnType<RendererApi['budgets']['list']>>['rows'][number
 
 type Summary = Awaited<ReturnType<RendererApi['reports']['summary']>>
 export default function DashboardInsights({ from, to, revision, onBudgets, onBindings }: { from: string; to: string; revision: number; onBudgets: () => void; onBindings: () => void }) {
+  const { activeYear } = useWorkYear()
   const [data, setData] = useState<{ summary: Summary; budgets: Budget[] } | null>(null)
   const [mode, setMode] = useState<'budgets' | 'bindings'>('budgets')
   const [error, setError] = useState(false)
@@ -17,12 +19,12 @@ export default function DashboardInsights({ from, to, revision, onBudgets, onBin
   useEffect(() => {
     let alive = true
     setData(null); setError(false)
-    Promise.all([window.api.reports.summary({ from, to, type: 'OUT' }), window.api.budgets.list({ includeArchived: true })]).then(async ([summary, definitions]) => {
+    Promise.all([window.api.reports.summary({ from, to, type: 'OUT' }), window.api.budgets.list({ includeArchived: true, year: activeYear })]).then(async ([summary, definitions]) => {
       const relevant = definitions.rows.filter(budget => (budget.startDate || `${budget.year}-01-01`) <= to && (budget.endDate || `${budget.year}-12-31`) >= from)
       if (alive) setData({ summary, budgets: relevant })
     }).catch(() => { if (alive) setError(true) })
     return () => { alive = false }
-  }, [from, to, revision, retry])
+  }, [from, to, revision, retry, activeYear])
   if (error) return <div className="dp-state" role="alert">Auswertungen konnten nicht geladen werden. <button className="btn" onClick={() => setRetry(value => value + 1)}>Erneut versuchen</button></div>
   if (!data) return <p role="status">Budgets und Verteilung werden geladen …</p>
   const general = data.summary.classificationProfile === 'GENERAL'

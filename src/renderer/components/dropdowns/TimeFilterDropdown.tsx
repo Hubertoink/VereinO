@@ -1,4 +1,6 @@
 import YearRangeSelect from '../common/YearRangeSelect'
+import { useWorkYear } from '../../context/WorkYearContext'
+import { workYearRange } from '../../utils/workYear'
 import DateFilterInput from '../common/DateFilterInput'
 import { useEffect, useRef, useState } from 'react';
 import { IconCalendar } from '@tabler/icons-react'
@@ -14,6 +16,8 @@ export interface TimeFilterDropdownProps {
 }
 
 export default function TimeFilterDropdown({ yearsAvail, from, to, onApply, tooltip }: TimeFilterDropdownProps) {
+  const { activeYear } = useWorkYear()
+  const yearRange = workYearRange(activeYear)
   const closeRef = useRef<(() => void) | null>(null)
   const [f, setF] = useState<string>(from)
   const [t, setT] = useState<string>(to)
@@ -23,12 +27,12 @@ export default function TimeFilterDropdown({ yearsAvail, from, to, onApply, tool
     setT(to)
   }, [from, to])
 
-  const hasFilters = !!(from || to)
+  const hasFilters = from !== yearRange.from || to !== yearRange.to
 
   const handleReset = () => {
-    setF('')
-    setT('')
-    onApply({ from: '', to: '' })
+    setF(yearRange.from)
+    setT(yearRange.to)
+    onApply(yearRange)
   }
 
   return (
@@ -59,7 +63,7 @@ export default function TimeFilterDropdown({ yearsAvail, from, to, onApply, tool
 
       <div className="filter-dropdown__actions">
         <button className="btn" type="button" onClick={handleReset}>
-          Zurücksetzen
+          {activeYear ? 'Ganzes Arbeitsjahr' : 'Zurücksetzen'}
         </button>
         <div className="filter-dropdown__actions-right">
           <button className="btn primary" type="button" onClick={() => { onApply({ from: f, to: t }); closeRef.current?.() }}>

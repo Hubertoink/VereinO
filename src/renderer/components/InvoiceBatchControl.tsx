@@ -305,12 +305,12 @@ export default function InvoiceBatchControl({
             setSingleError('')
             setOpen((value) => !value)
           }}
-          aria-label={variant === 'sidebar' ? 'Batch-KI' : undefined}
+          aria-label="Batch-KI"
           title="Mehrere PDF-Rechnungen vorbereiten"
           aria-expanded={open}
         >
-          <IconFiles size={20} stroke={1.8} aria-hidden="true" />
-          {variant !== 'floating' && <span>Batch-KI</span>}
+          {variant !== 'inline' && <IconFiles size={20} stroke={1.8} aria-hidden="true" />}
+          {variant !== 'floating' && <span>{variant === 'inline' ? '+ Batch' : 'Batch-KI'}</span>}
           {rows.length > 0 && <span className="invoice-split-fab__badge">{rows.length}</span>}
         </button>
       </div>

@@ -32,6 +32,30 @@ beforeEach(() => {
 })
 afterEach(() => db.close())
 
+test('working-year balances exclude earlier movements and transfers while retaining configured openings', () => {
+  db.exec('DELETE FROM vouchers')
+  saveBank({ opening: { date: '2025-01-01', amountCents: 97470 } })
+  const cashId = listPaymentAccounts().find(account => account.kind === 'CASH')!.id
+  const insert = db.prepare(`INSERT INTO vouchers(year, seq_no, voucher_no, date, type, sphere, gross_amount, payment_method, payment_account_id)
+    VALUES (?, ?, ?, ?, ?, 'IDEELL', ?, 'BANK', ?)`)
+  insert.run(2025, 1, 'OLD', '2025-06-15', 'IN', 1000, bankId)
+  const to = '2026-12-31', movementsFrom = '2026-01-01'
+  expect(cashBalance({ to }).BANK).toBe(1974.70)
+  expect(cashBalance({ to, movementsFrom }).BANK).toBe(974.70)
+  insert.run(2026, 1, 'NEW', '2026-01-01', 'IN', 200, bankId)
+  insert.run(2026, 2, 'EXPENSE', '2026-12-31', 'OUT', 50, bankId)
+  insert.run(2027, 1, 'FUTURE', '2027-01-01', 'IN', 300, bankId)
+  const transfer = db.prepare(`INSERT INTO vouchers(year,seq_no,voucher_no,date,type,sphere,gross_amount,transfer_from,transfer_to,transfer_from_account_id,transfer_to_account_id)
+    VALUES (?,3,?,?,'TRANSFER','IDEELL',?,'BANK','BAR',?,?)`)
+  transfer.run(2025, 'OLD-TRANSFER', '2025-12-31', 100, bankId, cashId)
+  transfer.run(2026, 'NEW-TRANSFER', '2026-12-31', 25, bankId, cashId)
+  expect(cashBalance({ to, movementsFrom })).toMatchObject({ BANK: 1099.70, BAR: 25 })
+  expect(cashBalance({ to })).toMatchObject({ BANK: 1999.70, BAR: 125 })
+  expect(cashBalance({ to, movementsFrom, paymentAccountId: bankId })).toMatchObject({ BANK: 1099.70, BAR: 0 })
+  expect(cashBalance({ from: movementsFrom, to })).toMatchObject({ BANK: 125, BAR: 25 })
+  expect(cashBalance({ to: '2024-12-31', movementsFrom: '2024-01-01' }).BANK).toBe(0)
+})
+
 test('upgrading preserves historical vouchers and their balances until the user explicitly converts one', () => {
   db.exec('DROP TABLE payment_account_openings; DELETE FROM migrations WHERE version=47')
   applyMigrations(db)

@@ -1,4 +1,6 @@
 import { CameraAttachmentButton } from '../../components/booking/CameraAttachmentButton'
+import { useWorkYear } from '../../context/WorkYearContext'
+import { workYearRange } from '../../utils/workYear'
 import { localIsoDate } from '../../../../shared/recurrence'
 import { openingLabel } from '../../utils/accountOpening'
 import ResponsiveSearch, { type ResponsiveSearchHandle } from '../../components/common/ResponsiveSearch'
@@ -221,8 +223,10 @@ export default function JournalView({
     const [q, setQ] = useState<string>('')
 
     // Use props if provided, otherwise use local state
-    const activeFrom = fromProp !== undefined ? fromProp : from
-    const activeTo = toProp !== undefined ? toProp : to
+    const { activeYear } = useWorkYear()
+    const { from: activeFrom, to: activeTo } = workYearRange(activeYear, fromProp !== undefined ? fromProp : from, toProp !== undefined ? toProp : to)
+    const yearRange = workYearRange(activeYear)
+    const hasDateFilter = activeFrom !== yearRange.from || activeTo !== yearRange.to
     const activeFilterSphere = filterSphereProp !== undefined ? filterSphereProp : filterSphere
     const activeFilterPrimaryClassificationValueId = filterPrimaryClassificationValueId
     const activeFilterType = filterTypeProp !== undefined ? filterTypeProp : filterType
@@ -370,8 +374,8 @@ export default function JournalView({
     }, [])
 
     const hasActiveFilters = useMemo(() => {
-        return Boolean(stornoPairIds || activeFilterType || activeFilterPM || activeFilterPaymentAccountId || activeFilterTag || activeFilterSphere || activeFilterPrimaryClassificationValueId || activeFilterEarmark || activeFilterBudgetId || activeFrom || activeTo || activeQ.trim())
-    }, [activeFilterBudgetId, activeFilterEarmark, activeFilterPM, activeFilterPaymentAccountId, activeFilterSphere, activeFilterPrimaryClassificationValueId, activeFilterTag, activeFilterType, activeFrom, activeQ, activeTo, stornoPairIds])
+        return Boolean(stornoPairIds || activeFilterType || activeFilterPM || activeFilterPaymentAccountId || activeFilterTag || activeFilterSphere || activeFilterPrimaryClassificationValueId || activeFilterEarmark || activeFilterBudgetId || hasDateFilter || activeQ.trim())
+    }, [activeFilterBudgetId, activeFilterEarmark, activeFilterPM, activeFilterPaymentAccountId, activeFilterSphere, activeFilterPrimaryClassificationValueId, activeFilterTag, activeFilterType, hasDateFilter, activeQ, stornoPairIds])
 
     const resetAllFilters = useCallback(() => {
         activeSetFilterType(null)
@@ -700,7 +704,7 @@ export default function JournalView({
     // ==================== FILTER CHIPS ====================
     const chips = useMemo(() => {
         const list: Array<{ key: string; label: string; clear: () => void; color?: string | null }> = []
-        if (activeFrom || activeTo) list.push({ key: 'range', label: `${activeFrom || '…'} – ${activeTo || '…'}`, clear: () => { activeSetFrom(''); activeSetTo('') } })
+        if (hasDateFilter) list.push({ key: 'range', label: `${activeFrom || '…'} – ${activeTo || '…'}`, clear: () => { activeSetFrom(''); activeSetTo('') } })
         if (activeFilterSphere) list.push({ key: 'sphere', label: `Sphäre: ${activeFilterSphere}`, clear: () => activeSetFilterSphere(null) })
         if (activeFilterPrimaryClassificationValueId != null) list.push({ key: 'primary-classification', label: `Kategorie: #${activeFilterPrimaryClassificationValueId}`, clear: () => setFilterPrimaryClassificationValueId(null) })
         if (activeFilterType) list.push({ key: 'type', label: `Art: ${activeFilterType}`, clear: () => activeSetFilterType(null) })
@@ -728,7 +732,7 @@ export default function JournalView({
         if (activeQ) list.push({ key: 'q', label: `Suche: ${activeQ}`.slice(0, 40) + (activeQ.length > 40 ? '…' : ''), clear: () => activeSetQ('') })
         if (stornoPairIds) list.push({ key: 'storno-pair', label: 'Original + Storno', clear: () => setStornoPairIds(null) })
         return list
-    }, [activeFrom, activeTo, activeFilterSphere, activeFilterPrimaryClassificationValueId, activeFilterType, activeFilterPM, activeFilterPaymentAccountId, activeFilterEarmark, activeFilterBudgetId, activeFilterTag, earmarks, budgetNames, budgets, tagDefs, activeQ, stornoPairIds, paymentAccountsById, activeSetFilterPaymentAccountId])
+    }, [activeFrom, activeTo, hasDateFilter, activeFilterSphere, activeFilterPrimaryClassificationValueId, activeFilterType, activeFilterPM, activeFilterPaymentAccountId, activeFilterEarmark, activeFilterBudgetId, activeFilterTag, earmarks, budgetNames, budgets, tagDefs, activeQ, stornoPairIds, paymentAccountsById, activeSetFilterPaymentAccountId])
 
     // ==================== DATA LOADING ====================
     const loadRecent = useCallback(async () => {

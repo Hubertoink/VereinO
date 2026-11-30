@@ -211,10 +211,10 @@
 .invoice-inline-hint { display: grid; gap: 3px; min-width: 0; }
 .invoice-inline-hint strong { font-size: var(--type-caption); }
 .invoice-inline-hint small { font-size: var(--type-caption); color: var(--text-dim); }
-.bp-invoice-tools .invoice-split-fab { height: 34px; box-shadow: none; border-radius: 7px; flex-shrink: 0; }
+.bp-invoice-tools .invoice-split-fab { box-sizing: border-box; height: 34px; box-shadow: none; border-radius: 7px; flex-shrink: 0; }
 .bp-invoice-tools .invoice-split-fab__new { gap: 6px; font-size: var(--type-caption); }
 .bp-invoice-tools .invoice-split-fab__label, .bp-invoice-tools .invoice-split-fab:hover .invoice-split-fab__label { max-width: none; opacity: 1; }
-.bp-invoice-tools .invoice-split-fab__batch { display: flex; align-items: center; justify-content: center; width: auto; min-width: 100px; padding: 0 12px; gap: 6px; font-size: var(--type-caption); }
+.bp-invoice-tools .invoice-split-fab__batch { display: flex; align-items: center; justify-content: center; width: auto; min-width: 80px; padding: 0 12px; gap: 6px; font-size: var(--type-caption); }
 .bp-invoice-tools .invoice-split-fab__badge { position: static; }
 .bp-invoice-tools .invoice-batch-flyout { top: calc(100% + 8px); bottom: auto; z-index: 30; background: var(--surface); }
 .bp-inspector { max-height: calc(100dvh - 245px); }
@@ -348,12 +348,13 @@
  .bp-heading { gap: 8px; }
  .bp-invoice-tools { gap: 8px; flex-wrap: nowrap; }
  .bp-invoice-tools > .bp-new { width: auto; flex: 1 1 0; white-space: nowrap; }
- .bp-invoice-tools > .invoice-batch-control { flex: 2 1 0; }
+ .bp-invoice-tools > .invoice-batch-control { flex: 2 0 auto; }
  .bp-invoice-tools .invoice-batch-control--inline { padding: 0; border: 0; background: transparent; flex-wrap: nowrap; }
  .bp-invoice-tools .invoice-inline-hint { display: none; }
  .bp-invoice-tools .invoice-split-fab { height: 36px; min-width: 0; }
  .bp-invoice-tools .invoice-split-fab__new,
- .bp-invoice-tools .invoice-split-fab__batch { flex: 1 1 0; min-width: 0; padding: 0 8px; white-space: nowrap; }
+ .bp-invoice-tools .invoice-split-fab__batch { flex: 1 0 auto; min-width: max-content; padding: 0 8px; white-space: nowrap; }
+ .bp-invoice-tools .invoice-split-fab__batch { flex: 0 0 auto; }
 }
 @media (max-width: 520px) {
  .bp-invoice-tools { gap: 5px; }

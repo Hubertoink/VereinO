@@ -37,6 +37,10 @@ import { UIPreferencesProvider } from './context/UIPreferences'
 import { useUIPreferences } from './context/useUIPreferences'
 import { TopNav } from './components/layout/TopNav'
 import { AppSidebar } from './components/layout/AppSidebar'
+import WorkYearWidget from './components/layout/WorkYearWidget'
+import { useWorkYear } from './context/WorkYearContext'
+import { WorkYearProvider } from './context/WorkYearProvider'
+import { workYearRange } from './utils/workYear'
 import WindowControls from './components/layout/WindowControls'
 import OrgSwitcher from './components/common/OrgSwitcher'
 import { SidebarBookingActions } from './components/layout/SidebarBookingActions'
@@ -273,6 +277,7 @@ function aiInvoiceResultToDraft(result: any): LocalInvoiceScanDraftState {
 }
 
 function AppInner() {
+  const workYear = useWorkYear()
   // Use toast context
   const { notify } = useToast()
 
@@ -1421,8 +1426,9 @@ function AppInner() {
 
   // PaymentsAssignModal extracted to components/modals/PaymentsAssignModal.tsx
   // Buchungen (Journal) filter states
-  const [from, setFrom] = useState<string>('')
-  const [to, setTo] = useState<string>('')
+  const [localFrom, setFrom] = useState<string>('')
+  const [localTo, setTo] = useState<string>('')
+  const { from, to } = workYearRange(workYear.activeYear, localFrom, localTo)
   const [filterSphere, setFilterSphere] = useState<'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB' | null>(
     null
   )
@@ -1528,8 +1534,17 @@ function AppInner() {
     }
   }, [closePlusEdit, notify, plusEditFiles, plusEditQa])
   // Reports filter states (separate to avoid interference with Buchungen)
-  const [reportsFrom, setReportsFrom] = useState<string>('')
-  const [reportsTo, setReportsTo] = useState<string>('')
+  const [localReportsFrom, setReportsFrom] = useState<string>('')
+  const [localReportsTo, setReportsTo] = useState<string>('')
+  const { from: reportsFrom, to: reportsTo } = workYearRange(workYear.activeYear, localReportsFrom, localReportsTo)
+  useEffect(() => {
+    resetBookingLinkFilters()
+    setReportsFrom(''); setReportsTo('')
+    setReportsFilterBudgetId(null); setReportsFilterEarmark(null)
+    const range = workYearRange(workYear.activeYear)
+    setPlusCalendarSelection({ month: workYear.activeYear ? `${workYear.activeYear}-${currentLocalMonth().slice(5)}` : currentLocalMonth(), ...range })
+    setBookingJumpRevision(value => value + 1)
+  }, [workYear.activeYear, resetBookingLinkFilters])
   const [reportsFilterSphere, setReportsFilterSphere] = useState<
     'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB' | null
   >(null)
@@ -1842,6 +1857,7 @@ function AppInner() {
       >
         <div className="app-header__left">
           <TopHeaderOrg notify={notify} />
+          {isTopNav && <WorkYearWidget top onYearEnd={() => openSettingsTile('yearEnd')} />}
         </div>
         {isTopNav ? <div className="app-header__drag-spacer" aria-hidden="true" /> : null}
         {isTopNav ? (
@@ -1872,6 +1888,7 @@ function AppInner() {
       </header>
       {!isTopNav && (
           <AppSidebar
+            workYearControl={collapsed => <WorkYearWidget collapsed={collapsed} onYearEnd={() => openSettingsTile('yearEnd')} />}
             footerActions={useSidebarActions ? <SidebarBookingActions onNewBooking={triggerBookingEntry} onNewInvoice={openJournalInvoiceScan} onReview={id => void reviewBatchInvoice(id)} notify={notify} paymentAccounts={paymentAccounts} /> : undefined}
             availableItems={navItems}
             visibleNavItems={visibleNavItems}
@@ -2705,7 +2722,7 @@ export default function App() {
     <UIPreferencesProvider>
       <ToastProvider>
         <Suspense fallback={<LoadingState message="VereinO wird geladen …" />}>
-          {isReceiptWidget ? <ReceiptWidget /> : isDetachedQuickAdd ? <DetachedQuickAddWindow /> : <AppInner />}
+          {isReceiptWidget ? <ReceiptWidget /> : isDetachedQuickAdd ? <DetachedQuickAddWindow /> : <WorkYearProvider><AppInner /></WorkYearProvider>}
         </Suspense>
       </ToastProvider>
     </UIPreferencesProvider>

@@ -1,4 +1,6 @@
 import ModalHeader from '../../../components/ModalHeader'
+import { useWorkYear } from '../../../context/WorkYearContext'
+import WorkYearSettings from '../components/WorkYearSettings'
 import React from 'react'
 import { YearEndPaneProps } from '../types'
 import { dispatchDataChanged } from '../../../utils/refresh'
@@ -9,7 +11,9 @@ import { SettingsPageHeader } from '../components'
  * YearEndPane - Year-End Closing: Preview, Export, Close/Reopen
  */
 export function YearEndPane({ notify }: YearEndPaneProps) {
-  const [year, setYear] = React.useState<number>(new Date().getFullYear())
+  const workYear = useWorkYear()
+  const [year, setYear] = React.useState<number>(workYear.enabled ? workYear.year : new Date().getFullYear())
+  React.useEffect(() => { if (workYear.enabled) setYear(workYear.year) }, [workYear.enabled, workYear.year])
   const [yearsAvail, setYearsAvail] = React.useState<number[]>([])
   const [preview, setPreview] = React.useState<any | null>(null)
   const [overall, setOverall] = React.useState<any | null>(null)
@@ -76,6 +80,7 @@ export function YearEndPane({ notify }: YearEndPaneProps) {
       />
 
       <section className="settings-workflow-section">
+        <WorkYearSettings />
         <div className="settings-workflow-status-row">
           <div className={`settings-workflow-status ${isLocked ? 'is-locked' : ''}`}>
             <IconLock size={20} aria-hidden="true" />
@@ -89,7 +94,7 @@ export function YearEndPane({ notify }: YearEndPaneProps) {
           <div className="field settings-workflow-year">
             <label>Jahr</label>
             <select className="input" value={year} onChange={(e) => setYear(Number(e.target.value))} title="Jahr auswählen">
-              {[...new Set([new Date().getFullYear(), ...yearsAvail])].sort((a, b) => b - a).map(y => (
+              {[...new Set([year, new Date().getFullYear(), ...yearsAvail, ...workYear.years])].sort((a, b) => b - a).map(y => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>

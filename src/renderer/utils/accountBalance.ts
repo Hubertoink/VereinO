@@ -11,6 +11,7 @@ export type BalanceAccount = { id: number; kind?: string | null; openingDate?: s
 
 type BalanceSelection = {
     to: string
+    movementsFrom?: string
     paymentAccountId?: number | null
     paymentMethod?: 'BAR' | 'BANK'
 }
@@ -31,5 +32,5 @@ export function accountPositionAt(balances: CashBalance, paymentAccounts: Balanc
         return cents + (account.openingCents ?? 0)
     }, 0)
     const saldo = !accounts && paymentMethod ? balances[paymentMethod] : totalAccountBalance({ ...balances, accounts })
-    return { saldo, opening: openingCents / 100, accounts }
+    return { saldo, opening: openingCents / 100, accounts, movementsFrom: selection.movementsFrom }
 }

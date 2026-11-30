@@ -341,6 +341,7 @@ export type TReportsMonthlyOutput = z.infer<typeof ReportsMonthlyOutput>
 // Cash balance as of a date (cumulative inflow-outflow; defaults to all-time when 'from' is omitted)
 export const ReportsCashBalanceInput = z.object({
   includeOpenings: z.boolean().optional(),
+  movementsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   from: z.string().optional(),
   to: z.string().optional(),
   sphere: Sphere.optional(),

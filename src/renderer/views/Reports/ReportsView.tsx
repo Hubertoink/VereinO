@@ -1,4 +1,6 @@
 import ReportCurrentBalances from '../../components/reports/ReportCurrentBalances'
+import { useWorkYear } from '../../context/WorkYearContext'
+import { workYearRange } from '../../utils/workYear'
 import type { BalanceAccount } from '../../utils/accountBalance'
 import React from 'react'
 import '../DashboardPlus/dashboardPlus.css'
@@ -81,7 +83,10 @@ export default function ReportsView(props: {
     budgetId: filterBudgetId || undefined
   }, refreshKey)
 
-  const hasActiveFilters = filterSphere || filterType || filterPM || filterEarmark != null || filterBudgetId != null || from || to
+  const { activeYear } = useWorkYear()
+  const yearRange = workYearRange(activeYear)
+  const hasDateFilter = from !== yearRange.from || to !== yearRange.to
+  const hasActiveFilters = filterSphere || filterType || filterPM || filterEarmark != null || filterBudgetId != null || hasDateFilter
 
   const fmtDateDe = (iso: string) => {
     const s = (iso || '').trim()
@@ -95,7 +100,7 @@ export default function ReportsView(props: {
   const badges: Array<{ key: string; label: string; onClear: () => void }> = (() => {
     const list: Array<{ key: string; label: string; onClear: () => void }> = []
 
-    if (from && to) {
+    if (hasDateFilter && from && to) {
       list.push({
         key: 'range',
         label: `Zeitraum: ${fmtDateDe(from)} – ${fmtDateDe(to)}`,
@@ -104,13 +109,13 @@ export default function ReportsView(props: {
           setTo('')
         }
       })
-    } else if (from) {
+    } else if (hasDateFilter && from) {
       list.push({
         key: 'from',
         label: `Von: ${fmtDateDe(from)}`,
         onClear: () => setFrom('')
       })
-    } else if (to) {
+    } else if (hasDateFilter && to) {
       list.push({
         key: 'to',
         label: `Bis: ${fmtDateDe(to)}`,

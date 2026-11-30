@@ -1,0 +1,14 @@
+.work-year-widget { box-sizing: border-box; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; width: calc(100% - 16px); margin: 2px 8px 10px; padding: 10px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 9px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); font: inherit; font-size: var(--type-caption); cursor: pointer; -webkit-app-region: no-drag; }
+.work-year-widget > svg { flex-shrink: 0; color: var(--accent); }
+.work-year-widget__year { font-weight: 750; font-variant-numeric: tabular-nums; }
+.work-year-widget__label { flex: 1; text-align: left; }
+.work-year-widget--collapsed { flex-direction: column; gap: 2px; padding: 7px 2px; }
+.work-year-widget--top { width: auto; margin: 0 8px; flex-shrink: 0; }
+.work-year-widget:hover { border-color: var(--accent); }
+.work-year-widget:focus-visible, .work-year-panel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.work-year-panel { position: fixed; z-index: 1200; box-sizing: border-box; width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 12px 40px #0004; font-size: var(--type-small-text); -webkit-app-region: no-drag; }
+.work-year-panel__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.work-year-panel__heading .btn { display: grid; place-items: center; padding: 4px; }
+.work-year-panel label { display: grid; gap: 6px; }
+.work-year-panel .work-year-panel__all { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+.work-year-panel p { margin: 0; color: var(--text-dim); line-height: 1.5; }

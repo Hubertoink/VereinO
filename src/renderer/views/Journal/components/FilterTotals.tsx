@@ -4,6 +4,7 @@ import BookingBalanceStat from '../../../components/booking/BookingBalanceStat'
 import { localIsoDate } from '../../../../../shared/recurrence'
 import HoverTooltip from '../../../components/common/HoverTooltip'
 import { buildFilterTotalsPayload } from '../utils/filterTotalsPayload'
+import { useWorkYear } from '../../../context/WorkYearContext'
 
 interface FilterTotalsProps {
     paymentAccounts: BalanceAccount[]
@@ -92,6 +93,7 @@ function TooltipList({
 }
 
 export default function FilterTotals({ paymentAccounts, primaryClassificationValueId, stornoPairIds, refreshKey, from, to, paymentMethod, paymentAccountId, sphere, type, earmarkId, budgetId, q, tag, onOpenVoucher }: FilterTotalsProps) {
+    const { movementsFrom } = useWorkYear()
     const [values, setValues] = useState<SummaryData | null>(null)
     const [recentKind, setRecentKind] = useState<'IN' | 'OUT' | null>(null)
     const [recentRows, setRecentRows] = useState<any[]>([])
@@ -141,11 +143,11 @@ export default function FilterTotals({ paymentAccounts, primaryClassificationVal
                         const [ir, or, cb] = await Promise.all([
                             window.api?.reports.summary?.({ ...basePayload, type: 'IN' }),
                             window.api?.reports.summary?.({ ...basePayload, type: 'OUT' }),
-                            cutoff ? window.api?.reports.cashBalance?.({ to: cutoff }) : undefined
+                            cutoff ? window.api?.reports.cashBalance?.({ to: cutoff, movementsFrom }) : undefined
                         ])
                         inRes = ir || null
                         outRes = or || null
-                        if (cb && cutoff) position = accountPositionAt(cb, paymentAccounts, { to: cutoff, paymentAccountId, paymentMethod })
+                        if (cb && cutoff) position = accountPositionAt(cb, paymentAccounts, { to: cutoff, movementsFrom, paymentAccountId, paymentMethod })
                     }
 
                     if (alive && res) {
@@ -186,7 +188,7 @@ export default function FilterTotals({ paymentAccounts, primaryClassificationVal
         }
         run()
         return () => { alive = false }
-    }, [from, to, paymentMethod, paymentAccountId, sphere, type, earmarkId, budgetId, q, tag, refreshKey, primaryClassificationValueId, cutoff, paymentAccounts, stornoPairIds])
+    }, [from, to, paymentMethod, paymentAccountId, sphere, type, earmarkId, budgetId, q, tag, refreshKey, primaryClassificationValueId, cutoff, paymentAccounts, stornoPairIds, movementsFrom])
     
     const fmt = useMemo(() => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }), [])
 
@@ -381,7 +383,7 @@ export default function FilterTotals({ paymentAccounts, primaryClassificationVal
                     </HoverTooltip>
                 ) : <BookingBalanceStat layout="classic" kind="period" income={inVal} expense={outVal} accounts={values.bookingAccounts} />}
                 {values.cutoff && <BookingBalanceStat layout="classic" kind="position" label={values.positionLabel ?? 'Gesamtbestand'}
-                    date={new Intl.DateTimeFormat('de-DE').format(new Date(values.cutoff + 'T12:00:00'))} position={values.position} />}
+                    date={new Intl.DateTimeFormat('de-DE').format(new Date(values.cutoff + 'T12:00:00'))} position={values.position?.movementsFrom === movementsFrom ? values.position : undefined} />}
                 </div>
 
                 {/* Classification breakdown mini badges */}

@@ -7,6 +7,23 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-11-30
+
+### Hinzugefügt
+
+- In der allgemeinen Budgetverwaltung kannst du unter Einstellungen → Jahresabschluss getrennte Arbeitsjahre aktivieren. Das Arbeitsjahr lässt sich direkt in der Navigation wählen; „Alle Jahre anzeigen“ öffnet die gesamte Historie. Die Auswahl wird je Organisation gespeichert.
+- Buchungen, Budgets und Auswertungen berücksichtigen das gewählte Arbeitsjahr. Budgetpläne können aus dem Vorjahr als Vorlage übernommen werden; Beträge und Budgetreste werden dabei nicht übertragen.
+- Bestände enthalten bei getrennten Arbeitsjahren den hinterlegten Anfangsbestand und nur Kontobewegungen des ausgewählten Jahres. Über „Kontobewegungen früherer Jahre einbeziehen“ im Jahresabschluss lässt sich die bisherige Fortführung einschalten.
+
+### Geändert
+
+- Das Arbeitsjahr-Dropdown öffnet direkt unter dem Widget in der Seitenleiste. Die Optionen verwenden Schalter im App-Design; Erklärungen erscheinen als dezente Hinweise.
+
+### Behoben
+
+- In Buchungen Plus bleibt die Batch-Aktion außerhalb der Seitenleiste als kompakter „+ Batch“-Button vollständig sichtbar und auf gleicher Höhe mit den anderen Buchungsaktionen.
+- Das Tutorial in der klassischen Buchungsansicht berücksichtigt die feste Kopfzeile und wird am oberen Rand nicht mehr abgeschnitten.
+
 ## [5.8.0] - 2026-11-29
 
 ### Hinzugefügt

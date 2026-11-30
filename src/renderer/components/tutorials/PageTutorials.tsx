@@ -48,7 +48,10 @@ export default function PageTutorials({ page, bookingView, setBookingView, openS
     }
     const anchor = Array.from(document.querySelectorAll(selector)).find(onScreen) || Array.from(document.querySelectorAll(navigation)).find(onScreen)
     const node = cardRef.current
-    const next = placeTutorial(anchor?.getBoundingClientRect(), node.offsetWidth, node.scrollHeight + 2, window.innerWidth, window.innerHeight)
+    // The sticky app header sits above tutorials; reserve its actual height, including UI scaling.
+    const header = document.querySelector('.app-header')
+    const contentTop = header && visible(header) ? header.getBoundingClientRect().bottom : 0
+    const next = placeTutorial(anchor?.getBoundingClientRect(), node.offsetWidth, node.scrollHeight + 2, window.innerWidth, window.innerHeight, contentTop)
     setPosition(previous => previous.left === next.left && previous.top === next.top && previous.maxHeight === next.maxHeight ? previous : next)
   }, [card, page])
 

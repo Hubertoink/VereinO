@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { addDataChangedListener } from '../../utils/refresh'
+import { useWorkYear } from '../../context/WorkYearContext'
 
 type Account = { id: number; name: string; balance: number; isActive: number; color?: string | null }
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
@@ -9,6 +10,7 @@ const localToday = () => {
 }
 
 export function SidebarAccounts({ selectedId, onSelect }: { selectedId?: number | null; onSelect: (id: number) => void }) {
+  const { activeYear, movementsFrom } = useWorkYear()
   const [showAll, setShowAll] = useState(false)
   const [accounts, setAccounts] = useState<Account[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -20,7 +22,9 @@ export function SidebarAccounts({ selectedId, onSelect }: { selectedId?: number 
       const current = ++request
       setStatus('loading')
       try {
-        const result = await window.api.reports.cashBalance({ to: localToday() })
+        const today = localToday()
+        const to = activeYear && activeYear !== Number(today.slice(0, 4)) ? `${activeYear}-12-31` : today
+        const result = await window.api.reports.cashBalance({ to, movementsFrom })
         if (disposed || current !== request) return
         setAccounts((result.accounts || []).filter(account => account.id > 0))
         setStatus('ready')
@@ -41,14 +45,14 @@ export function SidebarAccounts({ selectedId, onSelect }: { selectedId?: number 
     scheduleMidnight()
     void load()
     return () => { disposed = true; offSwitch?.(); offChange(); window.removeEventListener('focus', load); clearTimeout(midnightTimer) }
-  }, [retry])
+  }, [retry, activeYear, movementsFrom])
   const visible = showAll ? accounts : accounts.slice(0, 3)
   const total = accounts.reduce((cents, account) => cents + Math.round(account.balance * 100), 0) / 100
   return <div className="sidebar-accounts">
     <p className="sidebar-section-caption">Zahlkonten</p>
     <div className="sidebar-accounts-content">
       <p className="sidebar-accounts-caption">
-        <span>Kontostand</span>
+        <span>{movementsFrom ? `Bestand ${activeYear}` : 'Kontostand'}</span>
         {status === 'ready' && <span className={`sidebar-account-balance${total < 0 ? ' is-negative' : ''}`}>{euro.format(total)}</span>}
       </p>
       {status === 'loading' && <p className="sidebar-accounts-message" role="status">Bestände werden geladen …</p>}

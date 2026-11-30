@@ -3,6 +3,8 @@ import { addDataChangedListener } from '../../utils/refresh'
 import { IconLock } from '@tabler/icons-react'
 import { financeUsage } from '../finance/financeModel'
 import { readAssignmentPins } from '../../hooks/useSidebarAssignmentPins'
+import { useWorkYear } from '../../context/WorkYearContext'
+import { workYearRange } from '../../utils/workYear'
 
 export type SidebarAssignmentKind = 'budget' | 'earmark'
 type Entry = { id: number; name?: string | null; code?: string; year?: number; categoryName?: string | null; projectName?: string | null; isArchived?: number; isActive?: number; amountPlanned?: number; budget?: number | null; startDate?: string | null; endDate?: string | null; enforceTimeRange?: number; remaining?: number | null; loading?: boolean }
@@ -11,6 +13,7 @@ const dateLabel = (date: string) => date.slice(0, 10).split('-').reverse().join(
 const rangeLabel = (entry: Entry) => entry.startDate && entry.endDate ? `${dateLabel(entry.startDate)} – ${dateLabel(entry.endDate)}` : entry.startDate ? `ab ${dateLabel(entry.startDate)}` : entry.endDate ? `bis ${dateLabel(entry.endDate)}` : ''
 
 export function SidebarRecentAssignments({ kind, onSelect }: { kind: SidebarAssignmentKind; onSelect: (kind: SidebarAssignmentKind, id: number) => void }) {
+  const { activeYear } = useWorkYear()
   const [entries, setEntries] = useState<Entry[]>([])
   useEffect(() => {
     let disposed = false
@@ -19,7 +22,7 @@ export function SidebarRecentAssignments({ kind, onSelect }: { kind: SidebarAssi
       const current = ++request
       try {
         const result = kind === 'budget'
-          ? await window.api.budgets.list({ includeArchived: false })
+          ? await window.api.budgets.list({ includeArchived: false, year: activeYear })
           : await window.api.bindings.list({ activeOnly: true })
         if (disposed || current !== request) return
         const rows: Entry[] = result.rows
@@ -33,7 +36,7 @@ export function SidebarRecentAssignments({ kind, onSelect }: { kind: SidebarAssi
           if (kind !== 'budget' && !(plan > 0)) return entry
           try {
             const remaining = kind === 'budget'
-              ? await window.api.budgets.usage({ budgetId: entry.id }).then(usage => financeUsage(plan > 0 ? usage.planned ?? plan : 0, usage.inflow, usage.spent).remaining)
+              ? await window.api.budgets.usage({ budgetId: entry.id, ...workYearRange(activeYear) }).then(usage => financeUsage(plan > 0 ? usage.planned ?? plan : 0, usage.inflow, usage.spent).remaining)
               : await window.api.bindings.usage({ earmarkId: entry.id }).then(usage => financeUsage(usage.budget ?? plan, usage.allocated, usage.released).remaining)
             return { ...entry, remaining: Number.isFinite(remaining) ? remaining : null }
           } catch { return { ...entry, remaining: null } }
@@ -45,7 +48,7 @@ export function SidebarRecentAssignments({ kind, onSelect }: { kind: SidebarAssi
     const offSwitch = window.api.organizations.onSwitched(() => { setEntries([]); void load() })
     void load()
     return () => { disposed = true; offChange(); offSwitch?.() }
-  }, [kind])
+  }, [kind, activeYear])
   if (!entries.length) return null
   return <div className="sidebar-recent-assignments" role="group" aria-label={kind === 'budget' ? 'Aktuelle Budgets' : 'Aktuelle Zweckbindungen'}>
     {entries.map(entry => {

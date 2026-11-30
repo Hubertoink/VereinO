@@ -1,11 +1,14 @@
 import ResponsiveSearch from '../../components/common/ResponsiveSearch'
 import ModalHeader from '../../components/ModalHeader'
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IconArchive, IconChevronsDown, IconChevronsUp, IconPlus } from '@tabler/icons-react'
 import AppIcon from '../../components/common/AppIcon'
 import { addDataChangedListener } from '../../utils/refresh'
 import BudgetTiles from '../../components/tiles/BudgetTiles'
 import BudgetModal from '../../components/modals/BudgetModal'
+import { useWorkYear } from '../../context/WorkYearContext'
+import { workYearRange } from '../../utils/workYear'
+import BudgetTemplatePicker from '../../components/modals/BudgetTemplatePicker'
 
 type Budget = {
   id: number
@@ -53,9 +56,13 @@ export default function BudgetsView({
   onGoToBookings: (budgetId: number) => void
   notify: (type: 'success' | 'error' | 'info', text: string, ms?: number) => void
 }) {
+  const workYear = useWorkYear()
+  const yearRange = workYearRange(workYear.activeYear)
   const [budgets, setBudgets] = useState<Budget[]>([])
   const [allBudgets, setAllBudgets] = useState<Budget[]>([])
   const [editBudget, setEditBudget] = useState<BudgetEdit | null>(null)
+  const [copyFromPreviousYear, setCopyFromPreviousYear] = useState(false)
+  useEffect(() => { setCopyFromPreviousYear(false); setEditBudget(null) }, [workYear.year])
   const [archiveConfirm, setArchiveConfirm] = useState<Budget | null>(null)
   const [q, setQ] = useState('')
   const [showArchived, setShowArchived] = useState(false)
@@ -63,21 +70,24 @@ export default function BudgetsView({
 
 
 
-  async function loadBudgets() {
-    // Always load all to know archive count
-    const resAll = await window.api?.budgets.list?.({ includeArchived: true })
-    if (resAll) setAllBudgets(resAll.rows)
-    // Load filtered list
-    const payload = showArchived ? { includeArchived: true } : {}
-    const res = await window.api?.budgets.list?.(payload as any)
-    if (res) setBudgets(res.rows)
-  }
+  const loadRequest = useRef(0)
+  const loadBudgets = useCallback(async () => {
+    const request = ++loadRequest.current
+    try {
+      const result = await window.api.budgets.list({ includeArchived: true, year: workYear.activeYear })
+      if (request !== loadRequest.current) return
+      setAllBudgets(result.rows)
+      setBudgets(showArchived ? result.rows : result.rows.filter(row => !row.isArchived))
+    } catch { if (request === loadRequest.current) notify('error', 'Budgets konnten nicht geladen werden.') }
+  }, [showArchived, workYear.activeYear, notify])
 
   useEffect(() => {
-    loadBudgets()
+    setBudgets([]); setAllBudgets([])
+    void loadBudgets()
     const onChanged = () => loadBudgets()
-    return addDataChangedListener(['budgets', 'vouchers'], onChanged)
-  }, [showArchived])
+    const off = addDataChangedListener(['budgets', 'vouchers'], onChanged)
+    return () => { loadRequest.current++; off() }
+  }, [loadBudgets])
 
   const archivedCount = useMemo(() => allBudgets.filter((b) => b.isArchived).length, [allBudgets])
 
@@ -143,7 +153,7 @@ export default function BudgetsView({
             className="btn primary btn-with-icon"
             onClick={() =>
               setEditBudget({
-                year: new Date().getFullYear(),
+                year: workYear.enabled ? workYear.year : new Date().getFullYear(),
       sphere: 'IDEELL',
       primaryClassificationValueId: null,
                 amountPlanned: 0,
@@ -158,12 +168,15 @@ export default function BudgetsView({
             <AppIcon icon={IconPlus} size="control" />Neu
           </button>
           <div className="helper">{sortedVisibleBudgets.length} von {budgets.length}</div>
+          {workYear.enabled && <button className="btn" onClick={() => setCopyFromPreviousYear(true)}>Aus Vorjahr übernehmen…</button>}
         </div>
 
       </div>
 
       {/* Budget Tiles */}
       <BudgetTiles
+        from={yearRange.from || undefined}
+        to={yearRange.to || undefined}
         onArchive={b => setArchiveConfirm(b as Budget)}
         budgets={sortedVisibleBudgets}
         eurFmt={eurFmt}
@@ -193,6 +206,7 @@ export default function BudgetsView({
       />
 
       {/* Edit Modal */}
+      {copyFromPreviousYear && <BudgetTemplatePicker year={workYear.year} onClose={() => setCopyFromPreviousYear(false)} onSelect={value => { setCopyFromPreviousYear(false); setEditBudget(value) }} />}
       {editBudget && (
         <BudgetModal value={editBudget as any} onClose={() => setEditBudget(null)} onSaved={handleSaved} />
       )}
