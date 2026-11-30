@@ -497,22 +497,6 @@ export function useQuickAdd(
 
     useEffect(() => {
         function onKey(e: KeyboardEvent) {
-            const target = e.target as HTMLElement | null
-            const tag = (target?.tagName || '').toLowerCase()
-            const inEditable = !!(target && ((target as any).isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select'))
-
-            // Search focus (Ctrl+K) only when on Buchungen and not in another input
-            if (!inEditable && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-                try { 
-                    const page = localStorage.getItem('activePage') || 'Buchungen'
-                    if (page === 'Buchungen') { 
-                        (document.querySelector('input[placeholder^="Suche Buchungen"]') as HTMLInputElement | null)?.focus()
-                        e.preventDefault()
-                        return 
-                    } 
-                } catch { }
-            }
-
             // Open Quick-Add robustly via Ctrl+Shift+N (no bare 'n')
             if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'n') {
                 if (bookingEntryPresentation === 'detached') {

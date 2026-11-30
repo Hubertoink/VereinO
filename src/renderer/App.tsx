@@ -36,6 +36,11 @@ import { useToast } from './context/useToast'
 import { UIPreferencesProvider } from './context/UIPreferences'
 import { useUIPreferences } from './context/useUIPreferences'
 import { TopNav } from './components/layout/TopNav'
+import GlobalSearch from './components/layout/GlobalSearch'
+import type { BookingPlusRow } from './views/BookingsPlus/bookingPlusHelpers'
+import type { TileKey } from './views/Settings/types'
+import VoucherInfoModal from './components/modals/VoucherInfoModal'
+import AttachmentsModal from './components/modals/AttachmentsModal'
 import { AppSidebar } from './components/layout/AppSidebar'
 import WorkYearWidget from './components/layout/WorkYearWidget'
 import { useWorkYear } from './context/WorkYearContext'
@@ -412,6 +417,15 @@ function AppInner() {
   })
   const isClassicBookings = activePage === 'Buchungen' && bookingView === 'classic'
   const isPlusBookings = activePage === 'Buchungen' && bookingView === 'plus'
+  const [searchVoucher, setSearchVoucher] = useState<BookingPlusRow | null>(null)
+  const [searchRecord, setSearchRecord] = useState<{ page: 'Mitglieder' | 'Verbindlichkeiten'; id: number } | null>(null)
+  useEffect(() => {
+    if (searchRecord && activePage !== searchRecord.page) setSearchRecord(null)
+  }, [activePage, searchRecord])
+  const clearSearchRecord = useCallback(() => setSearchRecord(null), [])
+  const [searchAttachments, setSearchAttachments] = useState(false)
+  const [searchSettings, setSearchSettings] = useState<{ tile: TileKey; anchor?: string } | null>(null)
+  const [globalBookingQuery, setGlobalBookingQuery] = useState<string | null>(null)
   const [bookingJumpRevision, setBookingJumpRevision] = useState(0)
   const [plusCalendarSelection, setPlusCalendarSelection] = useState(() => ({
     month: currentLocalMonth(), from: '', to: ''
@@ -436,6 +450,11 @@ function AppInner() {
   useEffect(() => { if (activePage !== dashboardTaskPage) { setDashboardTaskTarget(null); setDashboardTaskPage(null) } }, [activePage, dashboardTaskPage])
   const [membersOrganizationId, setMembersOrganizationId] = useState<string>()
   useEffect(() => window.api.organizations.onSwitched(org => {
+    setSearchVoucher(null)
+    setSearchAttachments(false)
+    setSearchSettings(null)
+    setGlobalBookingQuery(null)
+    setSearchRecord(null)
     setMembersOrganizationId(org.id)
     setDashboardTaskTarget(null)
     setDashboardTaskPage(null)
@@ -809,6 +828,7 @@ function AppInner() {
     function onVoucherJump(ev: any) {
       try {
         const detail = ev?.detail || {}
+        setGlobalBookingQuery(detail.globalSearch ? detail.q : null)
         setBookingJumpRevision(value => value + 1)
         const voucherId = detail.voucherId ? Number(detail.voucherId) : null
         const voucherNo = typeof detail.voucherNo === 'string' ? detail.voucherNo.trim() : ''
@@ -1428,7 +1448,12 @@ function AppInner() {
   // Buchungen (Journal) filter states
   const [localFrom, setFrom] = useState<string>('')
   const [localTo, setTo] = useState<string>('')
-  const { from, to } = workYearRange(workYear.activeYear, localFrom, localTo)
+  const [q, setQ] = useState<string>('')
+  const globalPeriod = globalBookingQuery !== null && globalBookingQuery === q
+  useEffect(() => {
+    if (activePage !== 'Buchungen' || globalBookingQuery !== q) setGlobalBookingQuery(null)
+  }, [activePage, globalBookingQuery, q])
+  const { from, to } = workYearRange(globalPeriod ? undefined : workYear.activeYear, localFrom, localTo)
   const [filterSphere, setFilterSphere] = useState<'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB' | null>(
     null
   )
@@ -1439,7 +1464,6 @@ function AppInner() {
   const [filterEarmark, setFilterEarmark] = useState<number | null>(null)
   const [filterBudgetId, setFilterBudgetId] = useState<number | null>(null)
   const [filterTag, setFilterTag] = useState<string | null>(null)
-  const [q, setQ] = useState<string>('')
   const bookingLinkFilters = useMemo(() => ({
     q, from, to, type: filterType || '', sphere: filterSphere || '',
     account: filterPaymentAccountId ? String(filterPaymentAccountId) : '',
@@ -1460,6 +1484,7 @@ function AppInner() {
     }
   }, [])
   const resetBookingLinkFilters = useCallback(() => {
+    setGlobalBookingQuery(null)
     resetVoucherFilters({ setFilterEarmark, setFilterBudgetId, setFilterTag, setFilterType, setFilterPM, setFilterPaymentAccountId, setFilterSphere, setQ, setFrom, setTo })
     setFilterPrimaryClassificationValueId(null)
     setFlashId(null)
@@ -1839,6 +1864,18 @@ function AppInner() {
 
   // (earmarks loaded above)
 
+  const globalSearch = (collapsed: boolean, dismissSidebar: () => void) => (
+    <GlobalSearch key={membersOrganizationId} collapsed={collapsed} items={visibleNavigationItems} profile={organizationProfile} fmtDate={fmtDate}
+      onNavigate={page => { dismissSidebar(); setActivePage(page) }}
+      onSettings={(tile, anchor) => { dismissSidebar(); setSearchSettings({ tile, anchor }); setActivePage('Einstellungen') }}
+      onVoucher={row => { dismissSidebar(); setSearchVoucher(row) }}
+      onMember={id => { dismissSidebar(); setSearchRecord({ page: 'Mitglieder', id }); setActivePage('Mitglieder') }}
+      onInvoice={id => { dismissSidebar(); setSearchRecord({ page: 'Verbindlichkeiten', id }); setActivePage('Verbindlichkeiten') }}
+      onAllBookings={query => {
+        dismissSidebar()
+        window.dispatchEvent(new CustomEvent('apply-voucher-jump', { detail: { q: query, globalSearch: true } }))
+      }} />
+  )
   const isTopNav = effectiveNavLayout === 'top'
 
   return (
@@ -1862,6 +1899,7 @@ function AppInner() {
         {isTopNav ? <div className="app-header__drag-spacer" aria-hidden="true" /> : null}
         {isTopNav ? (
           <div className="app-header__nav no-drag" style={{ WebkitAppRegion: 'no-drag' } as any}>
+            {globalSearch(true, () => {})}
             <TopNav
               availableItems={navItems}
               visibleNavItems={visibleNavItems}
@@ -1888,6 +1926,7 @@ function AppInner() {
       </header>
       {!isTopNav && (
           <AppSidebar
+            globalSearch={globalSearch}
             workYearControl={collapsed => <WorkYearWidget collapsed={collapsed} onYearEnd={() => openSettingsTile('yearEnd')} />}
             footerActions={useSidebarActions ? <SidebarBookingActions onNewBooking={triggerBookingEntry} onNewInvoice={openJournalInvoiceScan} onReview={id => void reviewBatchInvoice(id)} notify={notify} paymentAccounts={paymentAccounts} /> : undefined}
             availableItems={navItems}
@@ -1927,6 +1966,11 @@ function AppInner() {
           />
       )}
 
+      {searchVoucher && <VoucherInfoModal voucher={searchVoucher} eurFmt={eurFmt} fmtDate={fmtDate} notify={notify}
+        budgets={budgetsForEdit} earmarks={earmarks} tagDefs={tagDefs} suspended={searchAttachments}
+        onClose={() => setSearchVoucher(null)} onOpenAttachments={() => setSearchAttachments(true)} />}
+      {searchVoucher && searchAttachments && <AttachmentsModal voucher={{ voucherId: searchVoucher.id, voucherNo: searchVoucher.voucherNo, date: searchVoucher.date, description: searchVoucher.description || '' }}
+        onClose={() => setSearchAttachments(false)} />}
       {/* Main content */}
       <PageTutorials page={activePage} bookingView={bookingView} setBookingView={setBookingView} openSettings={openSettingsTile} />
       <main className={`app-main${isClassicBookings ? ' app-main--journal' : isPlusBookings ? ' app-main--bookings-plus' : ''}`}>
@@ -2087,7 +2131,7 @@ function AppInner() {
             window.setTimeout(() => setFlashId(current => current === voucherId ? null : current), 5000)
           }} />}
           {isClassicBookings && (
-            <JournalView
+            <JournalView globalPeriod={globalPeriod}
               flashId={flashId}
               setFlashId={setFlashId}
               registerPageShortcuts={registerPageShortcuts}
@@ -2150,7 +2194,7 @@ function AppInner() {
             />
           )}
           {isPlusBookings && (
-            <BookingsPlusView yearsAvail={yearsAvail} showCreationActions={!useSidebarActions} onFilterChange={updateBookingLinkFilter} onResetFilters={resetBookingLinkFilters} calendarSelection={plusCalendarSelection} onCalendarSelectionChange={setPlusCalendarSelection} jumpRevision={bookingJumpRevision} externalFilters={bookingLinkFilters} flashId={flashId} fmtDate={fmtDate} showBookingDraftTabs={showBookingDraftTabs} bookingDraftTabs={bookingDraftTabs} onOpenBookingDraft={openBookingDraftTab} onCloseBookingDraft={closeBookingDraftTab} onNewBooking={openBookingEntry} onEditBooking={openPlusEdit} bookingEntryPresentation={bookingEntryPresentation} onNewInvoice={openJournalInvoiceScan} onReviewInvoice={(id) => void reviewBatchInvoice(id)} notify={notify} paymentAccounts={paymentAccounts} budgets={budgetsForEdit} earmarks={earmarks} tagDefs={tagDefs} allowVoucherDeletion={allowVoucherDeletion} closedUntil={periodLock?.closedUntil} generalProfile={organizationProfile === 'GENERAL'} />
+            <BookingsPlusView globalPeriod={globalPeriod} yearsAvail={yearsAvail} showCreationActions={!useSidebarActions} onFilterChange={updateBookingLinkFilter} onResetFilters={resetBookingLinkFilters} calendarSelection={plusCalendarSelection} onCalendarSelectionChange={setPlusCalendarSelection} jumpRevision={bookingJumpRevision} externalFilters={bookingLinkFilters} flashId={flashId} fmtDate={fmtDate} showBookingDraftTabs={showBookingDraftTabs} bookingDraftTabs={bookingDraftTabs} onOpenBookingDraft={openBookingDraftTab} onCloseBookingDraft={closeBookingDraftTab} onNewBooking={openBookingEntry} onEditBooking={openPlusEdit} bookingEntryPresentation={bookingEntryPresentation} onNewInvoice={openJournalInvoiceScan} onReviewInvoice={(id) => void reviewBatchInvoice(id)} notify={notify} paymentAccounts={paymentAccounts} budgets={budgetsForEdit} earmarks={earmarks} tagDefs={tagDefs} allowVoucherDeletion={allowVoucherDeletion} closedUntil={periodLock?.closedUntil} generalProfile={organizationProfile === 'GENERAL'} />
           )}
           {activePage === 'Dauerbuchungen' && (
             <RecurringBookingsView notify={notify} initialTask={dashboardTaskTarget} />
@@ -2159,6 +2203,8 @@ function AppInner() {
 
           {activePage === 'Einstellungen' && (
             <SettingsView
+              searchTarget={searchSettings}
+              onSearchTargetOpened={() => setSearchSettings(null)}
               appLogo={appLogo}
               organizationProfile={organizationProfile}
               defaultCols={defaultCols}
@@ -2292,13 +2338,13 @@ function AppInner() {
           )}
 
           {activePage === 'Mitglieder' && (
-            <MembersView key={membersOrganizationId} registerPageShortcuts={registerPageShortcuts} initialTask={dashboardTaskTarget} />
+            <MembersView key={membersOrganizationId} searchId={searchRecord?.page === 'Mitglieder' ? searchRecord.id : undefined} onSearchOpened={clearSearchRecord} registerPageShortcuts={registerPageShortcuts} initialTask={dashboardTaskTarget} />
           )}
 
           {activePage === 'Vorschuesse' && <AdvancesView />}
 
           {activePage === 'Verbindlichkeiten' && (
-            <InvoicesView registerPageShortcuts={registerPageShortcuts} initialTask={dashboardTaskTarget} />
+            <InvoicesView key={membersOrganizationId} searchId={searchRecord?.page === 'Verbindlichkeiten' ? searchRecord.id : undefined} onSearchOpened={clearSearchRecord} registerPageShortcuts={registerPageShortcuts} initialTask={dashboardTaskTarget} />
           )}
 
           {activePage === 'Bankimport' && (

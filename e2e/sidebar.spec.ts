@@ -442,7 +442,8 @@ test('migrates the previous account collapse preference', async ({ page }) => {
 test('sidebar booking actions show a primary action above paired AI buttons and collapse to icons', async ({ page }, info) => {
   await page.evaluate(() => (window as any).renderSidebar({ bookingActions: true }))
   const actions = page.getByRole('group', { name: 'Buchungsaktionen', exact: true })
-  const title = actions.getByRole('heading', { name: 'Buchungsaktionen' })
+  await expect(actions.getByRole('heading')).toHaveCount(0)
+  await expect(actions).toHaveCSS('border-top-width', '0px')
   const create = actions.getByRole('button', { name: 'Buchung erstellen', exact: true })
   const ai = actions.getByRole('button', { name: 'KI-Buchung', exact: true })
   const batch = actions.getByRole('button', { name: 'Batch-KI', exact: true })
@@ -456,13 +457,11 @@ test('sidebar booking actions show a primary action above paired AI buttons and 
     const aiBox = (await ai.boundingBox())!
     const batchBox = (await batch.boundingBox())!
     if (collapsed) {
-      await expect(title).toBeHidden()
       expect(batchBox.y).toBeGreaterThanOrEqual(aiBox.y + aiBox.height)
     } else {
-      await expect(title).toBeVisible()
       for (const density of ['compact', 'standard']) {
         await page.evaluate(value => { document.documentElement.dataset.uiDensity = value }, density)
-        for (const control of [title, create, ai, batch]) {
+        for (const control of [create, ai, batch]) {
           await expect(control).toHaveCSS('font-size', density === 'compact' ? '11px' : '12px')
         }
         const label = ai.locator('.invoice-split-fab__label')

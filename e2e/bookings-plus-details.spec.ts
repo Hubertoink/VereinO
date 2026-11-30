@@ -92,10 +92,12 @@ for (const theme of ['light', 'dark']) {
     await expect(inspector.locator('select, input, textarea')).toHaveCount(0)
     await inspector.screenshot({ path: info.outputPath(`details-${theme}.png`) })
     await page.screenshot({ path: info.outputPath(`workspace-${theme}.png`), fullPage: true })
-    const assignmentsBefore = await inspector.getByRole('heading', { name: 'Zuordnungen' }).boundingBox()
+    const rowPositions = () => inspector.locator('.bp-detail-tag-row > span, .bp-assignment-row > span, .bp-assignment-values, .bp-note, .bp-attachment')
+      .evaluateAll(elements => elements.map(element => element.getBoundingClientRect().y))
+    const beforeEdit = await rowPositions()
     await inspector.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
     await expect(inspector.getByRole('button', { name: 'Budget zuordnen' })).toBeVisible()
-    expect((await inspector.getByRole('heading', { name: 'Zuordnungen' }).boundingBox())!.y).toBeCloseTo(assignmentsBefore!.y, 0)
+    expect(await rowPositions()).toEqual(beforeEdit)
     await expect(page.getByRole('dialog', { name: 'Budget zuordnen' })).toHaveCount(0)
     await inspector.getByRole('button', { name: 'Budget zuordnen' }).click()
     const budget = page.getByRole('dialog', { name: 'Budget zuordnen' })
@@ -155,7 +157,10 @@ test('narrow inspector keeps draft when Escape closes dropdown and rejects exces
   await expect(page.getByRole('button', { name: 'Ähnliche Buchungen' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(inspector).toBeVisible()
+  const budgetLabel = inspector.getByText('Budget', { exact: true })
+  const budgetBefore = await budgetLabel.boundingBox()
   await inspector.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
+  expect(await budgetLabel.boundingBox()).toEqual(budgetBefore)
   await inspector.getByRole('button', { name: 'Budget zuordnen' }).click()
   const budget = page.getByRole('dialog', { name: 'Budget zuordnen' })
   await budget.getByRole('button', { name: 'Sommerfest', exact: true }).click()
@@ -176,6 +181,39 @@ test('narrow inspector keeps draft when Escape closes dropdown and rejects exces
   expect(await page.evaluate(() => (window as any).saved)).toEqual([])
 })
 
+
+test('scrolled details keep their offset when editing, cancelling and saving', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 })
+  await page.setContent('<div id="root"></div>')
+  await page.addStyleTag({ content: styles })
+  await page.addScriptTag({ content: script })
+  await page.locator('.bp-row').click()
+  const inspector = page.getByRole('dialog', { name: 'Ausgewählte Buchung' })
+  const body = inspector.locator('.bp-inspector-scroll')
+  const scrollTo = (offset: number) => body.evaluate((element, top) => {
+    element.scrollTop = top
+    return element.scrollTop
+  }, offset)
+  const offset = () => body.evaluate(element => element.scrollTop)
+  const attachment = inspector.getByRole('button', { name: 'Beleg hinzufügen' })
+  await scrollTo(10000)
+  for (const mode of ['Bearbeiten', 'Abbrechen']) {
+    const bounds = (await attachment.boundingBox())!
+    const viewport = (await body.boundingBox())!
+    expect(viewport.y + viewport.height - bounds.y - bounds.height).toBeGreaterThanOrEqual(4)
+    await inspector.getByRole('button', { name: mode, exact: true }).click()
+  }
+  for (const action of ['Abbrechen', 'Speichern']) {
+    const before = await scrollTo(120)
+    expect(before).toBe(120)
+    await inspector.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
+    expect(await offset()).toBe(before)
+    const edited = await scrollTo(70)
+    await inspector.getByRole('button', { name: action, exact: true }).click()
+    await expect(inspector.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible()
+    expect(await offset()).toBe(edited)
+  }
+})
 
 test('portrait details follow the selected row and keep actions close to their content', async ({ page }, info) => {
   await page.setViewportSize({ width: 1080, height: 1920 })

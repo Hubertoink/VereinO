@@ -128,6 +128,7 @@ export function GeneralPane({
         meta="Änderungen werden automatisch übernommen."
       />
       <SettingsSection
+        anchor="settings-density"
         title="Schriftgröße & Abstände"
         description="Gilt für alle Bereiche und Fenster auf diesem Gerät."
       >
@@ -157,6 +158,7 @@ export function GeneralPane({
         </div>
       </SettingsSection>
       <SettingsSection
+        anchor="settings-appearance"
         title="Farben & Hintergrund"
         description="Diese Einstellungen werden pro Organisation gespeichert."
       >
@@ -326,6 +328,7 @@ export function GeneralPane({
       </SettingsSection>
 
       <SettingsSection
+        anchor="settings-navigation"
         title="Navigation"
         description="Bestimme Position und sichtbare Bereiche der Hauptnavigation."
       >

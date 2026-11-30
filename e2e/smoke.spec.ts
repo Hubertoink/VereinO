@@ -2063,3 +2063,88 @@ for (const presentation of ['Dialog', 'Eigenes Fenster'] as const) {
     expect(await readRow()).toMatchObject({ description: 'Eintritt bestätigt', netAmount: 100, vatAmount: 19, grossAmount: 119 })
   })
 }
+
+test('global search opens settings sections, changes appearance and finds bookings across years', async () => {
+  await chooseBookingView('Buchungen Plus')
+  const id = await page.evaluate(async () => {
+    const account = (await window.api.app.bootstrap()).paymentAccounts[0]
+    await window.api.settings.set({ key: 'ui.workYearSettings', value: { enabled: true, year: 2026, showAll: false } })
+    let id = 0
+    for (let i = 1; i <= 4; i++) {
+      const row = await window.api.vouchers.create({ date: '2023-06-15', type: 'OUT', sphere: 'IDEELL', description: 'Suchprobe ' + i,
+        grossAmount: 75, vatRate: 0, paymentMethod: account.kind === 'CASH' ? 'BAR' : 'BANK', paymentAccountId: account.id })
+      id = row.id
+    }
+    return id
+  })
+  await page.reload()
+  const trigger = page.getByRole('button', { name: 'Globale Suche', exact: true })
+  await trigger.click()
+  const panel = page.getByRole('dialog', { name: 'Globale Suche' })
+  const input = panel.getByRole('textbox')
+  await input.fill('Design')
+  await panel.getByRole('button', { name: 'Erscheinungsbild direkt ändern' }).click()
+  await panel.getByLabel('Farb-Theme').selectOption('ocean-breeze')
+  await panel.getByLabel('Hintergrundbild').selectOption('foggy-forest')
+  await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'ocean-breeze')
+  await expect(page.locator('html')).toHaveAttribute('data-background-image', 'foggy-forest')
+  await panel.getByRole('button', { name: /Farben & Hintergrund/ }).click()
+  await expect(page.locator('#settings-appearance')).toBeFocused()
+  await page.keyboard.press('Control+k')
+  await input.fill('#' + id)
+  await expect(panel.locator('.global-search-booking')).toHaveCount(1)
+  await input.press('Enter')
+  await expect(page.locator('.voucher-info-modal')).toContainText('Suchprobe 4')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+k')
+  await input.fill('Suchprobe')
+  await expect(panel.locator('.global-search-booking')).toHaveCount(3)
+  await panel.getByRole('button', { name: 'Alle 4 Buchungstreffer anzeigen' }).click()
+  await expect(page.locator('.app-main')).toContainText('Suchprobe 1')
+  await expect(page.locator('.app-main')).toContainText('Suchprobe 4')
+  await chooseBookingView('Buchungen (klassisch)')
+  await page.keyboard.press('Control+k')
+  await input.fill('Suchprobe')
+  await panel.getByRole('button', { name: 'Alle 4 Buchungstreffer anzeigen' }).click()
+  await expect(page.locator('.app-main')).toContainText('Suchprobe 1')
+  await page.keyboard.press('Control+k')
+  await input.fill('Bankimport')
+  await input.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(panel).toHaveCount(0)
+  await expect(page.locator('[data-shortcut-nav="Bankimport"]')).toHaveAttribute('aria-current', 'page')
+})
+
+test('global search distinguishes members, bookings and unpaid invoices and opens their records', async ({}, info) => {
+  await page.evaluate(async () => {
+    const account = (await window.api.app.bootstrap()).paymentAccounts[0]
+    await window.api.members.create({ name: 'Anna Müller', status: 'ACTIVE', memberNo: 'M-817', join_date: '2026-01-01', email: 'anna@example.org' })
+    const base = { date: '2026-11-01', dueDate: '2026-11-30', grossAmount: 100, sphere: 'IDEELL' as const, autoPost: false, party: 'Anna Müller' }
+    const partial = await window.api.invoices.create({ ...base, invoiceNo: 'R-817', voucherType: 'IN' })
+    await window.api.invoices.addPayment({ invoiceId: partial.id, date: base.date, amount: 30 })
+    const paid = await window.api.invoices.create({ ...base, invoiceNo: 'R-erledigt', voucherType: 'OUT' })
+    await window.api.invoices.addPayment({ invoiceId: paid.id, date: base.date, amount: 100 })
+    await window.api.vouchers.create({ date: base.date, type: 'IN', sphere: 'IDEELL', description: 'Beitrag Müller', grossAmount: 30,
+      vatRate: 0, paymentAccountId: account.id, paymentMethod: account.kind === 'CASH' ? 'BAR' : 'BANK' })
+  })
+  const search = page.getByRole('dialog', { name: 'Globale Suche' })
+  const input = search.getByRole('textbox')
+  await page.getByRole('button', { name: 'Globale Suche', exact: true }).click()
+  await input.fill('Müller')
+  await expect(search.locator('.global-search-member')).toContainText('M-817')
+  await expect(search.locator('.global-search-booking').first()).toBeVisible()
+  await expect(search.locator('.global-search-invoice')).toContainText('70,00')
+  await expect(search).not.toContainText('R-erledigt')
+  await search.screenshot({ path: info.outputPath('gemischte-suchergebnisse.png') })
+  await search.getByRole('button', { name: 'Mitglieder', exact: true }).click()
+  await expect(search.locator('.global-search-booking, .global-search-invoice')).toHaveCount(0)
+  await search.locator('.global-search-member').click()
+  await expect(page.locator('#member-name')).toHaveValue('Anna Müller')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+k')
+  await input.fill('Müller')
+  await search.getByRole('button', { name: 'Rechnungen', exact: true }).click()
+  await expect(search.locator('.global-search-member, .global-search-booking')).toHaveCount(0)
+  await search.locator('.global-search-invoice').click()
+  await expect(page.getByRole('dialog', { name: 'Rechnungsdetails' })).toContainText('R-817')
+})

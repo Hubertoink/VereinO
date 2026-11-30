@@ -3,11 +3,12 @@ import { SettingsPageHeader } from '../components/SettingsPageHeader'
 import ModalHeader from '../../../components/ModalHeader'
 import MasterDataDialog, { FieldLabel } from '../../../components/common/MasterDataDialog'
 import ColorField from '../../../components/common/ColorField'
+import CompactPopover from '../../../components/CompactPopover'
 import AccountOpeningFields from '../../../components/common/AccountOpeningFields'
 import { openingDraft, openingLabel, openingHint, parseOpening, type OpeningDraft } from '../../../utils/accountOpening'
 import React from 'react'
 import { createPortal } from 'react-dom'
-import { IconPencil, IconPlus, IconUser, IconBuildingBank, IconCreditCard, IconListNumbers, IconCircleDot } from '@tabler/icons-react'
+import { IconPencil, IconWallet, IconCalendar, IconPlus, IconUser, IconBuildingBank, IconCreditCard, IconListNumbers, IconCircleDot } from '@tabler/icons-react'
 import { PaymentAccountsPaneProps } from '../types'
 import { IconTrash } from '../../../utils/icons'
 import AppIcon from '../../../components/common/AppIcon'
@@ -20,6 +21,7 @@ type PaymentAccountDraft = {
   color?: string | null
   sortOrder: number
   opening: OpeningDraft
+  editingOpening?: boolean
   previousOpening?: OpeningDraft
   openingVoucherNo?: string
   preview?: Awaited<ReturnType<typeof window.api.paymentAccounts.previewOpeningVoucher>>
@@ -32,6 +34,70 @@ const KIND_LABELS: Record<PaymentAccountDraft['kind'], string> = {
   PAYPAL: 'PayPal',
   CARD: 'Karte',
   OTHER: 'Sonstiges'
+}
+
+const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
+const displayDate = (date: string) => date.split('-').reverse().join('.')
+
+function openingImpact(previous: OpeningDraft, current: OpeningDraft) {
+  const before = parseOpening(previous)
+  let after
+  try { after = parseOpening(current) } catch { return '' }
+  const difference = (after?.amountCents ?? 0) - (before?.amountCents ?? 0)
+  const changes: string[] = []
+  if (before && after && before.date !== after.date) {
+    changes.push(`Der Stichtag verschiebt sich vom ${displayDate(before.date)} auf den ${displayDate(after.date)}.`)
+  }
+  if (difference) {
+    const date = before && after ? [before.date, after.date].sort()[1] : (after || before)!.date
+    changes.push(`Ab dem ${displayDate(date)} ${difference > 0 ? 'steigt' : 'sinkt'} der Kontostand um ${euro.format(Math.abs(difference) / 100)}.`)
+  }
+  return changes.join(' ')
+}
+
+type OpeningCorrection = Pick<PaymentAccountDraft, 'opening' | 'openingVoucherNo' | 'preview'>
+
+function OpeningEditor({ draft, anchor, onClose, onApply }: {
+  draft: PaymentAccountDraft
+  anchor: React.ComponentProps<typeof CompactPopover>['anchor']
+  onClose: () => void
+  onApply: (value: OpeningCorrection) => void
+}) {
+  const [opening, setOpening] = React.useState(draft.opening)
+  const [voucherNo, setVoucherNo] = React.useState(draft.openingVoucherNo || '')
+  const [preview, setPreview] = React.useState(draft.preview)
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState('')
+  const value = preview ? openingDraft({ openingDate: preview.date, openingCents: preview.amountCents }) : opening
+  const needsPreview = !!voucherNo.trim() && !preview
+  async function apply() {
+    if (busy) return
+    setError('')
+    try {
+      if (needsPreview) {
+        setBusy(true)
+        setPreview(await window.api.paymentAccounts.previewOpeningVoucher({ accountId: draft.id!, voucherNo: voucherNo.trim() }))
+        return
+      }
+      const parsed = parseOpening(value)
+      onApply({ opening: openingDraft({ openingDate: parsed?.date, openingCents: parsed?.amountCents }), openingVoucherNo: voucherNo.trim(), preview })
+      anchor.trigger.focus({ preventScroll: true })
+    } catch (reason) {
+      setError(cleanIpcErrorMessage(reason instanceof Error ? reason.message : String(reason)))
+    } finally { setBusy(false) }
+  }
+  return <CompactPopover label="Anfangsbestand korrigieren" anchor={anchor} onClose={onClose} className="account-opening-popover">
+    <form onSubmit={event => { event.preventDefault(); event.stopPropagation(); void apply() }}>
+      <AccountOpeningFields readOnly={!!voucherNo.trim()} value={value} onChange={next => { setOpening(next); setError('') }} />
+      {draft.previousOpening && !voucherNo.trim() && <div className="helper" role="status">{openingImpact(draft.previousOpening, opening)}</div>}
+      {!draft.previousOpening?.amount && <details open={!!draft.openingVoucherNo}><summary>Bestehende Anfangsbuchung übernehmen</summary>
+        <label className="field">Belegnummer<input className="input" disabled={busy} value={voucherNo} onChange={event => { setVoucherNo(event.target.value); setPreview(undefined); setError('') }} /></label>
+        {preview && <p className="helper" role="status"><strong>{preview.description || 'Buchung ohne Beschreibung'}</strong><br />Beim Speichern ersetzt der Anfangsbestand diese Buchung. Die Einnahmen oder Ausgaben im damaligen Zeitraum ändern sich entsprechend.</p>}
+      </details>}
+      {error && <div role="alert">{error}</div>}
+      <button className="btn primary" type="submit" disabled={busy}>{needsPreview ? 'Beleg prüfen' : 'Übernehmen'}</button>
+    </form>
+  </CompactPopover>
 }
 
 function emptyDraft(sortOrder: number): PaymentAccountDraft {
@@ -51,6 +117,7 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
   const [busy, setBusy] = React.useState(false)
   const [deleteConfirm, setDeleteConfirm] = React.useState<{ id: number; name: string } | null>(null)
   const [saving, setSaving] = React.useState(false)
+  const [anchor, setAnchor] = React.useState<React.ComponentProps<typeof CompactPopover>['anchor'] | null>(null)
   const fieldId = React.useId()
 
   const sortedAccounts = React.useMemo(
@@ -74,7 +141,7 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
     void refresh()
   }, [refresh])
 
-  const closeDraft = () => setDraft(null)
+  const closeDraft = () => { setAnchor(null); setDraft(null) }
 
   const saveDraft = async () => {
     if (!draft || saving) return
@@ -85,16 +152,13 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
     setSaving(true)
     try {
       const voucherNo = draft.openingVoucherNo?.trim()
-      if (voucherNo && draft.id && !draft.preview) {
-        const preview = await window.api.paymentAccounts.previewOpeningVoucher({ accountId: draft.id, voucherNo })
-        setDraft(current => current?.id === draft.id && current?.openingVoucherNo?.trim() === voucherNo ? { ...current, preview } : current)
-        return
-      }
       await window.api.paymentAccounts.upsert({
         id: draft.id,
-        opening: draft.preview ? { date: draft.preview.date, amountCents: draft.preview.amountCents } : parseOpening(draft.opening),
-        previousOpening: draft.previousOpening ? parseOpening(draft.previousOpening) : null,
-        openingVoucherNo: voucherNo || undefined,
+        ...((!draft.id || draft.editingOpening) && {
+          opening: draft.preview ? { date: draft.preview.date, amountCents: draft.preview.amountCents } : parseOpening(draft.opening),
+          previousOpening: draft.previousOpening ? parseOpening(draft.previousOpening) : null,
+          openingVoucherNo: voucherNo || undefined,
+        }),
         name: draft.name.trim(),
         kind: draft.kind,
         iban: draft.iban || null,
@@ -107,7 +171,6 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
       await refresh()
       bumpDataVersion()
     } catch (e: any) {
-      if (draft.preview) setDraft(current => current && { ...current, preview: undefined })
       notify('error', cleanIpcErrorMessage(e?.message || String(e)))
     } finally { setSaving(false) }
   }
@@ -173,7 +236,7 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
       {!busy && sortedAccounts.length === 0 && <div className="settings-empty">Noch keine Zahlungskonten vorhanden. Lege dein erstes Konto mit dem Button oben an.</div>}
       {busy && <div className="helper">Lade Konten…</div>}
 
-      {draft && <MasterDataDialog title={draft.id ? 'Konto bearbeiten' : 'Konto anlegen'} subtitle={draft.id ? 'Passe die wichtigsten Informationen zu diesem Konto an.' : 'Lege ein neues Konto an und hinterlege die wichtigsten Informationen.'} icon={draft.id ? <IconPencil size={22} /> : <IconPlus size={22} />} onClose={closeDraft} onSave={saveDraft} busy={saving} saveLabel={draft.openingVoucherNo?.trim() ? (draft.preview ? 'Anfangsbuchung übernehmen' : 'Beleg prüfen') : 'Speichern'} canSave={!!draft.name.trim()}>
+      {draft && <MasterDataDialog title={draft.id ? 'Konto bearbeiten' : 'Konto anlegen'} subtitle={draft.id ? 'Passe die wichtigsten Informationen zu diesem Konto an.' : 'Lege ein neues Konto an und hinterlege die wichtigsten Informationen.'} icon={draft.id ? <IconPencil size={22} /> : <IconPlus size={22} />} onClose={closeDraft} onSave={saveDraft} busy={saving} saveLabel={draft.preview ? 'Anfangsbuchung übernehmen' : 'Speichern'} canSave={!!draft.name.trim()}>
         <div className="dialog-form-grid">
           <div className="field"><FieldLabel htmlFor={`${fieldId}-name`} icon={<IconUser size={15} />} required>Name</FieldLabel><input id={`${fieldId}-name`} className="input" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="z. B. Hauptkonto" required autoFocus /></div>
           <div className="field"><FieldLabel htmlFor={`${fieldId}-kind`} icon={<IconBuildingBank size={15} />} required>Typ</FieldLabel><select id={`${fieldId}-kind`} className="input" value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as PaymentAccountDraft['kind'] })} required>{Object.entries(KIND_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
@@ -181,13 +244,29 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
           <div className="field"><FieldLabel htmlFor={`${fieldId}-order`} icon={<IconListNumbers size={15} />}>Reihenfolge</FieldLabel><input id={`${fieldId}-order`} className="input" type="number" min="1" value={draft.sortOrder} onChange={e => setDraft({ ...draft, sortOrder: Math.max(1, Number(e.target.value || 1)) })} aria-describedby={`${fieldId}-order-hint`} /><div id={`${fieldId}-order-hint`} className="helper">1 = zuerst in der Auswahlliste</div></div>
         </div>
         <div className="dialog-form-section">
-          <AccountOpeningFields readOnly={!!draft.openingVoucherNo?.trim()} value={draft.preview ? openingDraft({ openingDate: draft.preview.date, openingCents: draft.preview.amountCents }) : draft.opening} onChange={opening => setDraft({ ...draft, opening })} />
-          <p className="helper">{openingHint}</p>
-          {draft.id && !draft.previousOpening?.amount && <details><summary>Bestehende Anfangsbuchung übernehmen</summary>
-            <p className="helper">Gib die Belegnummer ein und wähle „Beleg prüfen“. VereinO liest Betrag und Stichtag aus der Buchung.</p>
-            <label className="field">Belegnummer<input className="input" value={draft.openingVoucherNo || ''} onChange={e => setDraft({ ...draft, openingVoucherNo: e.target.value, preview: undefined })} /></label>
-            {draft.preview && <p className="helper" role="status"><strong>{draft.preview.description || 'Buchung ohne Beschreibung'}</strong><br />{openingLabel({ openingDate: draft.preview.date, openingCents: draft.preview.amountCents })}<br />Mit der Übernahme ersetzt dieser Anfangsbestand die Buchung. Die Einnahmen oder Ausgaben im damaligen Zeitraum ändern sich entsprechend.</p>}
-          </details>}
+          {draft.id && <div className="account-opening-summary">
+            <span className="account-opening-icon" aria-hidden="true"><IconWallet size={21} /></span>
+            <div className="account-opening-value">
+              <span>Anfangsbestand</span>
+              {draft.opening.amount ? <>
+                <strong>{euro.format(Number(draft.opening.amount.replace(',', '.')))}</strong>
+                <small><IconCalendar size={14} aria-hidden="true" />Stichtag {displayDate(draft.opening.date)}</small>
+              </> : <strong className="account-opening-empty">Kein Anfangsbestand hinterlegt</strong>}
+            </div>
+            <button type="button" className="btn account-opening-edit" aria-haspopup="dialog" aria-expanded={!!anchor} onClick={event => {
+              const trigger = event.currentTarget
+              const rect = trigger.getBoundingClientRect()
+              setAnchor(anchor ? null : { trigger, x: rect.right, y: rect.bottom, placement: 'bottom-end' })
+            }}><IconPencil size={15} aria-hidden="true" />Anfangsbestand korrigieren</button>
+            {anchor && <OpeningEditor draft={draft} anchor={anchor} onClose={() => setAnchor(null)} onApply={value => {
+              setDraft({ ...draft, ...value, editingOpening: true })
+              setAnchor(null)
+            }} />}
+          </div>}
+          {!draft.id && <>
+            <AccountOpeningFields value={draft.opening} onChange={opening => setDraft({ ...draft, opening })} />
+            <p className="helper">{openingHint}</p>
+          </>}
         </div>
         <div className="dialog-form-section dialog-account-meta">
           <div className="field"><FieldLabel htmlFor={`${fieldId}-status`} icon={<IconCircleDot size={15} />}>Status</FieldLabel><span className={`dialog-status-select ${draft.isActive ? 'is-active' : ''}`}><select id={`${fieldId}-status`} className="input" value={draft.isActive ? '1' : '0'} onChange={e => setDraft({ ...draft, isActive: e.target.value === '1' })}><option value="1">Aktiv</option><option value="0">Archiviert</option></select></span></div>

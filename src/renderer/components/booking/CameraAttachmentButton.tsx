@@ -272,10 +272,10 @@ function CameraDialog({ onFiles, onClose, confirmLabel }: { onFiles: (files: Fil
   </dialog>
 }
 
-export function CameraAttachmentButton({ onFiles, iconOnly = false, confirmLabel = 'Als Anhang übernehmen' }: { onFiles: (files: FileList) => void; iconOnly?: boolean; confirmLabel?: string }) {
+export function CameraAttachmentButton({ onFiles, iconOnly = false, className, confirmLabel = 'Als Anhang übernehmen' }: { onFiles: (files: FileList) => void; iconOnly?: boolean; className?: string; confirmLabel?: string }) {
   const [open, setOpen] = useState(false)
   return <>
-    <button type="button" className={iconOnly ? 'attachment-icon-btn' : 'btn camera-attachment-button'} title="Beleg fotografieren" aria-label="Kamera öffnen"
+    <button type="button" className={className ?? (iconOnly ? 'attachment-icon-btn' : 'btn camera-attachment-button')} title="Beleg fotografieren" aria-label="Kamera öffnen"
       onClick={e => { e.stopPropagation(); setOpen(true) }}><IconCamera size={17} aria-hidden="true" />{!iconOnly && 'Kamera'}</button>
     {open && <CameraDialog onFiles={onFiles} onClose={() => setOpen(false)} confirmLabel={confirmLabel} />}
   </>

@@ -90,6 +90,21 @@ export function SettingsView(props: SettingsProps) {
     return () => window.removeEventListener('settings:selectTile', selectTile)
   }, [])
 
+  useEffect(() => {
+    const target = props.searchTarget
+    if (!target) return
+    if (activeTile !== target.tile) {
+      setActiveTile(target.tile)
+      return
+    }
+    if (target.anchor) {
+      const section = document.getElementById(target.anchor)
+      section?.focus({ preventScroll: true })
+      section?.scrollIntoView({ block: 'start' })
+    }
+    props.onSearchTargetOpened?.()
+  }, [props.searchTarget, props.onSearchTargetOpened, activeTile])
+
   // Reload logo when navigating away from org pane (in case it was updated)
   useEffect(() => {
     ;(window as any).api?.settings?.get?.({ key: 'org.logoDataUrl' })

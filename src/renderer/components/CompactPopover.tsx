@@ -5,7 +5,7 @@ import './compactPopover.css'
 
 export default function CompactPopover({ label, anchor, onClose, children, className = '' }: {
   label: string
-  anchor: { x: number; y: number; trigger: HTMLElement }
+  anchor: { x: number; y: number; trigger: HTMLElement; placement?: 'bottom-end' }
   onClose: () => void
   children: React.ReactNode
   className?: string
@@ -18,8 +18,17 @@ export default function CompactPopover({ label, anchor, onClose, children, class
     const position = () => {
       const popup = panel.current
       if (!popup) return
-      popup.style.left = `${Math.max(8, Math.min(anchor.x, window.innerWidth - popup.offsetWidth - 8))}px`
-      popup.style.top = `${Math.max(8, Math.min(anchor.y, window.innerHeight - popup.offsetHeight - 8))}px`
+      let { x, y } = anchor
+      if (anchor.placement === 'bottom-end') {
+        const rect = anchor.trigger.getBoundingClientRect()
+        x = rect.right - popup.offsetWidth
+        y = rect.bottom + 6
+        if (y + popup.offsetHeight > window.innerHeight - 8 && rect.top >= popup.offsetHeight + 14) {
+          y = rect.top - popup.offsetHeight - 6
+        }
+      }
+      popup.style.left = `${Math.max(8, Math.min(x, window.innerWidth - popup.offsetWidth - 8))}px`
+      popup.style.top = `${Math.max(8, Math.min(y, window.innerHeight - popup.offsetHeight - 8))}px`
     }
     position()
     panel.current?.focus()
@@ -38,11 +47,13 @@ export default function CompactPopover({ label, anchor, onClose, children, class
     const dismissOnResize = () => closeRef.current()
     document.addEventListener('pointerdown', dismiss, true)
     document.addEventListener('keydown', escape, true)
+    if (anchor.placement) window.addEventListener('scroll', position, true)
     window.addEventListener('resize', dismissOnResize)
     return () => {
       observer.disconnect()
       document.removeEventListener('pointerdown', dismiss, true)
       document.removeEventListener('keydown', escape, true)
+      window.removeEventListener('scroll', position, true)
       window.removeEventListener('resize', dismissOnResize)
     }
   }, [anchor])

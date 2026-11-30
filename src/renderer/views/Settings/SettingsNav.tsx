@@ -249,13 +249,17 @@ const GROUPS: SettingsGroup[] = [
   },
 ]
 
-export function SettingsNav({ active, onSelect, organizationProfile, openSetupWizard }: SettingsNavProps) {
-  const groups = React.useMemo(() => GROUPS.map((group) => ({
+export function visibleSettingsGroups(organizationProfile: OrganizationProfile) {
+  return GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => organizationProfile === 'NONPROFIT'
       ? item.key !== 'categories'
       : item.key !== 'donations')
-  })), [organizationProfile])
+  }))
+}
+
+export function SettingsNav({ active, onSelect, organizationProfile, openSetupWizard }: SettingsNavProps) {
+  const groups = visibleSettingsGroups(organizationProfile)
   const activeGroupKey =
     groups.find((group) => group.items.some((item) => item.key === active))?.key ?? groups[0].key
 

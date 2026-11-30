@@ -1,0 +1,37 @@
+.global-search-trigger, .global-search-panel button { font: inherit; color: inherit; cursor: pointer; }
+.global-search-trigger { display: flex; align-items: center; gap: 8px; margin: 2px 8px 8px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text-dim); font-size: var(--type-control); }
+.global-search-trigger kbd { margin-left: auto; font: inherit; font-size: var(--type-caption); }
+.global-search-trigger.is-compact { margin-inline: auto; padding: 7px; }
+.global-search-panel { position: fixed; z-index: 9500; display: flex; flex-direction: column; width: min(440px, calc(100vw - 16px)); box-sizing: border-box; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: 0 12px 36px #0004; font-size: var(--type-control); }
+.global-search-panel button { border: 0; border-radius: 6px; background: transparent; text-align: left; }
+.global-search-panel button:is(:hover,:focus-visible), .global-search-trigger:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface)); }
+.global-search-input { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.global-search-input input { flex: 1; min-width: 0; font: inherit; background: transparent; color: inherit; border: 0; outline: 0; }
+.global-search-input button { display: grid; place-items: center; padding: 5px; }
+.global-search-results { overflow: auto; padding: 6px; overscroll-behavior: contain; }
+.global-search-results h3, .global-search-results > small { display: block; margin: 6px 8px; color: var(--text-dim); font-size: var(--type-caption); }
+.global-search-destination, .global-search-destination button, .global-search-more { display: flex; align-items: center; gap: 8px; }
+.global-search-destination button { padding: 7px 9px; }
+.global-search-destination button:first-child, .global-search-destination button span { flex: 1; }
+.global-search-results small { display: block; color: var(--text-dim); font-size: var(--type-caption); }
+.global-search-panel .global-search-booking { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 10px; border: 1px solid var(--border); margin-bottom: 4px; }
+.global-search-booking strong { overflow-wrap: anywhere; }
+.global-search-booking small { grid-column: 1 / -1; }
+.global-search-booking b { font-variant-numeric: tabular-nums; }
+.global-search-booking b[data-kind="IN"] { color: var(--success); }
+.global-search-booking b[data-kind="OUT"] { color: var(--danger); }
+.global-search-more { padding: 7px 10px; }
+.global-search-preferences { display: grid; gap: 8px; padding: 8px; }
+.global-search-preferences label { display: grid; grid-template-columns: 1fr 22px minmax(0, 1.4fr); align-items: center; gap: 8px; }
+.global-search-preferences :is(.theme-card__swatch,.bg-card__preview) { display: block; width: 22px; height: 22px; border-radius: 4px; background-size: cover; }
+.global-search-filters, .global-search-paging { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px; }
+.global-search-filters { border-bottom: 1px solid var(--border); }
+.global-search-filters button, .global-search-paging button { padding: 4px 8px; font-size: var(--type-caption); }
+.global-search-filters button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); font-weight: 650; }
+.global-search-paging { justify-content: space-between; }
+.global-search-paging button:disabled { opacity: .45; cursor: default; }
+.global-search-panel .global-search-member, .global-search-panel .global-search-invoice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; width: 100%; padding: 8px; overflow-wrap: anywhere; }
+.global-search-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); font-weight: 650; }
+.global-search-panel .global-search-invoice { margin: 4px 0; border: 1px solid var(--border); border-inline-start: 3px solid var(--warning); }
+.global-search-invoice > svg { color: var(--text-dim); }
+.global-search-remaining { text-align: right; font-variant-numeric: tabular-nums; }

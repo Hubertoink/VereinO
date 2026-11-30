@@ -49,6 +49,7 @@ type PageShortcutAction = {
 }
 
 interface JournalViewProps {
+    globalPeriod?: boolean
     registerPageShortcuts?: (shortcuts: PageShortcutAction[]) => void
     // Props die von App.tsx kommen
     flashId: number | null
@@ -115,6 +116,7 @@ interface JournalViewProps {
 }
 
 export default function JournalView({
+    globalPeriod,
     flashId,
     setFlashId,
     registerPageShortcuts,
@@ -223,7 +225,8 @@ export default function JournalView({
     const [q, setQ] = useState<string>('')
 
     // Use props if provided, otherwise use local state
-    const { activeYear } = useWorkYear()
+    const workYear = useWorkYear()
+    const activeYear = globalPeriod ? undefined : workYear.activeYear
     const { from: activeFrom, to: activeTo } = workYearRange(activeYear, fromProp !== undefined ? fromProp : from, toProp !== undefined ? toProp : to)
     const yearRange = workYearRange(activeYear)
     const hasDateFilter = activeFrom !== yearRange.from || activeTo !== yearRange.to

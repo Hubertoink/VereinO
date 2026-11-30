@@ -7,6 +7,22 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.0.1] - 2026-11-30
+
+### Hinzugefügt
+
+- Die globale Suche in der Navigation (Strg+K) findet Buchungen über alle Jahre, Mitglieder, offene Rechnungen, Menüpunkte und Einstellungsbereiche. Suchtreffer öffnen direkt den passenden Datensatz. Farb-Theme und Hintergrundbild lassen sich im Suchfeld ändern.
+
+### Geändert
+
+- Im Kontodialog zeigt eine eigene Karte den Anfangsbestand und seinen Stichtag. Über „Anfangsbestand korrigieren“ lässt sich die Auswirkung einer Änderung in einem Dropdown prüfen, bevor das Konto gespeichert wird.
+- In Buchungen Plus zeigt der Kalender den aktiven Zeitraum. Ein vollständiger Monat lässt sich mit einem einzigen Filterbadge entfernen.
+- Die Buchungsaktionen stehen direkt in der Seitenleiste. Das Belegfenster hat mehr Abstand unter der Kopfzeile und einen Kamerabutton im Stil der übrigen Aktionen.
+
+### Behoben
+
+- Beim Bearbeiten der Buchungsdetails in Buchungen Plus bleiben die Zuordnungszeilen und die Scrollposition stabil. Der untere Rand von „Beleg hinzufügen“ bleibt beim Herunterscrollen sichtbar.
+
 ## [6.0.0] - 2026-11-30
 
 ### Hinzugefügt

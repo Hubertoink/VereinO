@@ -33,11 +33,13 @@ type MemberIntervalFilter = 'ALL' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY'
 type MemberBoardFilter = 'ALL' | 'ANY' | 'NONE' | 'V1' | 'V2' | 'KASSIER' | 'KASSENPR1' | 'KASSENPR2' | 'SCHRIFT'
 
 interface MembersViewProps {
+    searchId?: number
+    onSearchOpened?: () => void
     initialTask?: DashboardTaskTarget | null
     registerPageShortcuts?: (shortcuts: PageShortcutAction[]) => void
 }
 
-export default function MembersView({ registerPageShortcuts, initialTask }: MembersViewProps = {}) {
+export default function MembersView({ registerPageShortcuts, initialTask, searchId, onSearchOpened }: MembersViewProps = {}) {
     const { notify } = useToast()
     const [q, setQ] = useState('')
     const debouncedQ = useDebouncedValue(q, 250)
@@ -100,6 +102,18 @@ export default function MembersView({ registerPageShortcuts, initialTask }: Memb
     const [form, setForm] = useState<null | { mode: 'create' | 'edit'; draft: { id?: number; memberNo?: string | null; name: string; email?: string | null; phone?: string | null; address?: string | null; status?: 'ACTIVE'|'NEW'|'PAUSED'|'LEFT'; boardRole?: 'V1'|'V2'|'KASSIER'|'KASSENPR1'|'KASSENPR2'|'SCHRIFT' | null;
         iban?: string | null; bic?: string | null; contribution_amount?: number | null; contribution_interval?: 'MONTHLY'|'QUARTERLY'|'YEARLY' | null;
         mandate_ref?: string | null; mandate_date?: string | null; join_date?: string | null; leave_date?: string | null; notes?: string | null; next_due_date?: string | null; contribution_effective_date?: string | null; } }>(null)
+    useEffect(() => {
+        if (searchId === undefined) return
+        let current = true
+        void window.api.members.get({ id: searchId }).then(member => {
+            if (!current) return
+            if (member) setForm({ mode: 'edit', draft: member })
+            else notify('error', 'Mitglied wurde nicht gefunden.')
+        }).catch(() => {
+            if (current) notify('error', 'Mitglied konnte nicht geladen werden.')
+        }).finally(() => { if (current) onSearchOpened?.() })
+        return () => { current = false }
+    }, [searchId, onSearchOpened, notify])
     const [deleteConfirm, setDeleteConfirm] = useState<null | { id: number; label: string }>(null)
     const [deleteBusy, setDeleteBusy] = useState(false)
     const [boardRoleError, setBoardRoleError] = useState<string | null>(null)

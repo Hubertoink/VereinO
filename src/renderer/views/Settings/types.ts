@@ -119,6 +119,8 @@ export interface PaymentAccount {
 // ============================================================================
 
 export interface SettingsProps {
+  searchTarget?: { tile: TileKey; anchor?: string } | null
+  onSearchTargetOpened?: () => void
   appLogo: string
   organizationProfile: OrganizationProfile
   // Table Configuration

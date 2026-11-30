@@ -3,18 +3,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin-bottom: 8px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.sidebar-booking-actions__title {
-  margin: 0;
-  color: var(--text-dim);
-  font-size: var(--type-caption);
-  font-weight: 600;
-  line-height: 1.4;
 }
 
 .sidebar-booking-actions .invoice-split-fab {
@@ -68,9 +56,8 @@
 .sidebar-booking-actions .invoice-split-fab__label { max-width: none; opacity: 1; }
 .sidebar-booking-actions .invoice-split-fab__badge { right: -2px; top: -5px; color: var(--btn-primary-fg, #0b0e14); }
 
-.side-nav--collapsed .sidebar-booking-actions { padding: 0; border: 0; background: transparent; gap: 4px; }
+.side-nav--collapsed .sidebar-booking-actions { gap: 4px; }
 .side-nav--collapsed .sidebar-booking-actions .invoice-split-fab { grid-template-columns: 1fr; gap: 4px; }
-.side-nav--collapsed .sidebar-booking-actions__title,
 .side-nav--collapsed .sidebar-booking-actions button > span:not(.invoice-split-fab__badge):not(.invoice-split-fab__icon) { display: none; }
 
 .invoice-batch-flyout--sidebar { z-index: 6100; }

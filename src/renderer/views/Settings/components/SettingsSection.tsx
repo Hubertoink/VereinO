@@ -1,11 +1,13 @@
 import { useId, type ReactNode } from 'react';
 
 export function SettingsSection({
+  anchor,
   title,
   description,
   actions,
   children
 }: {
+  anchor?: string
   title: string
   description?: string
   actions?: ReactNode
@@ -13,7 +15,7 @@ export function SettingsSection({
 }) {
   const id = useId()
   return (
-    <section className="settings-section" aria-labelledby={id}>
+    <section id={anchor} tabIndex={anchor ? -1 : undefined} className="settings-section" aria-labelledby={id}>
       <div className="settings-section-heading">
         <div>
           <h3 id={id}>{title}</h3>

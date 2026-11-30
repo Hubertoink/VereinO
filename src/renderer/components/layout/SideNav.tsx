@@ -38,6 +38,8 @@ function SidebarSection({ id, open, children }: { id: string; open: boolean; chi
 }
 
 export interface SideNavProps extends NavigationMenuProps {
+  globalSearch?: (collapsed: boolean, dismissSidebar: () => void) => React.ReactNode
+  dismissSidebar?: () => void
   workYearControl?: (collapsed: boolean) => React.ReactNode
   footerActions?: React.ReactNode
   activePage: NavKey
@@ -62,7 +64,7 @@ export interface SideNavProps extends NavigationMenuProps {
   onOpenChangelog?: () => void
 }
 
-export function SideNav({ workYearControl, footerActions, activePage, onNavigate, navIconColorMode, collapsed, onToggleCollapse, openBankImportsCount = 0, openInvoicesCount = 0, dueMembershipFeesCount = 0, dueRecurringBookingsCount = 0, showBadges = true, items = navItems, aiBusy = false, selectedAccountId, onSelectAccount, onSelectAssignment, onSelectBankAccount, onSelectMembershipFees, onSelectMemberGroup, appVersion, onOpenChangelog }: SideNavProps) {
+export function SideNav({ globalSearch, dismissSidebar, workYearControl, footerActions, activePage, onNavigate, navIconColorMode, collapsed, onToggleCollapse, openBankImportsCount = 0, openInvoicesCount = 0, dueMembershipFeesCount = 0, dueRecurringBookingsCount = 0, showBadges = true, items = navItems, aiBusy = false, selectedAccountId, onSelectAccount, onSelectAssignment, onSelectBankAccount, onSelectMembershipFees, onSelectMemberGroup, appVersion, onOpenChangelog }: SideNavProps) {
   const [closedSections, setClosedSections] = useState(readCollapsedSections)
   const { version: updateVersion } = useUpdateNotice()
   const versionDescription = `Version ${appVersion}${updateVersion ? ` · Update ${updateVersion} verfügbar` : ''} · Changelog anzeigen`
@@ -104,6 +106,7 @@ export function SideNav({ workYearControl, footerActions, activePage, onNavigate
       <button type="button" className="btn ghost sidebar-toggle" onClick={onToggleCollapse} aria-label={collapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'} aria-expanded={!collapsed} title={collapsed ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'}>
         {collapsed ? <IconLayoutSidebarLeftExpand size={20} /> : <><span>Navigation</span><IconLayoutSidebarLeftCollapse size={20} /></>}
       </button>
+      {globalSearch?.(collapsed, dismissSidebar ?? (() => {}))}
       {workYearControl?.(collapsed)}
       <div className="sidebar-nav-scroll">
         {mainItems.map((item, index) => <React.Fragment key={item.key}>

@@ -461,8 +461,8 @@ export default function AttachmentsModal({
                         {/* File list sidebar */}
                         <aside className="attachments-modal__sidebar" aria-label="Belegliste">
                             <div className="attachments-modal__sidebar-header">
-                                <CameraAttachmentButton onFiles={handleAddFiles} iconOnly />
                                 <span className="attachments-modal__file-count">Belege <span>{files.length}</span></span>
+                                <CameraAttachmentButton onFiles={handleAddFiles} iconOnly className="attachments-modal__icon-btn" />
                                 <button 
                                     className="attachments-modal__icon-btn" 
                                     onClick={() => fileInputRef.current?.click?.()} 

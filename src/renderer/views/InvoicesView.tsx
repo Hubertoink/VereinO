@@ -43,6 +43,8 @@ type PageShortcutAction = {
 }
 
 interface InvoicesViewProps {
+    searchId?: number
+    onSearchOpened?: () => void
   initialTask?: DashboardTaskTarget | null
   registerPageShortcuts?: (shortcuts: PageShortcutAction[]) => void
 }
@@ -104,7 +106,7 @@ function normalizeInvoiceDraft(row?: Partial<InvoiceListRow & InvoiceDetail>): I
   }
 }
 
-export default function InvoicesView({ registerPageShortcuts, initialTask }: InvoicesViewProps = {}) {
+export default function InvoicesView({ registerPageShortcuts, initialTask, searchId, onSearchOpened }: InvoicesViewProps = {}) {
   const { notify } = useToast()
   const [reimbursementToolbar, setReimbursementToolbar] = useState<HTMLDivElement | null>(null)
   const [showReimbursements, setShowReimbursements] = useState(initialTask?.kind === 'reimbursements')
@@ -294,6 +296,13 @@ export default function InvoicesView({ registerPageShortcuts, initialTask }: Inv
   const [detailId, setDetailId] = useState<number | null>(null)
   const [detail, setDetail] = useState<InvoiceDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
+
+  useEffect(() => {
+    if (searchId === undefined) return
+    setDetail(null)
+    setDetailId(searchId)
+    onSearchOpened?.()
+  }, [searchId, onSearchOpened])
 
   async function openDetails(id: number) {
     setDetailId(id)

@@ -29,7 +29,7 @@ export default function BookingAssignmentEditor({
     (option) => !option.unavailable && !value.some((item) => item.id === option.id)
   )
   return (
-    <div className="bp-assignment-edit-row">
+    <div className="bp-assignment-row">
       <span>{label}</span>
       <div className="bp-assignment-values">
         {value.length ? (

@@ -5,7 +5,7 @@ import ReimbursementsDialog from '../../views/reimbursements/ReimbursementsDialo
 import type { Reimbursement } from '../../../../shared/reimbursements'
 import { addDataChangedListener } from '../../utils/refresh'
 import './voucherInfoActions.css'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { IconArrowDown, IconArrowUp, IconArrowsExchange, IconCalendar, IconClipboardText, IconDotsVertical, IconFilePlus, IconInfoCircle, IconMessage, IconPaperclip, IconPlus, IconReceipt2, IconRotateClockwise, IconTableExport, IconTag, IconX } from '@tabler/icons-react'
 import SelectDropdown from '../common/SelectDropdown'
@@ -80,6 +80,7 @@ interface VoucherInfoModalProps {
   suspended?: boolean
   embedded?: boolean
   initialEditing?: boolean
+  embeddedAttachmentPreview?: React.ReactNode
   embeddedSummary?: React.ReactNode
 }
 
@@ -105,7 +106,7 @@ const IconSaved = ({ size = 22 }: { size?: number }) => (
   </svg>
 )
 
-export default function VoucherInfoModal({ voucher, onClose, eurFmt, fmtDate, notify, earmarks = [], budgets = [], tagDefs = [], allowVoucherDeletion = false, onReverse, onOpenAttachments, onSaveMeta, windowMode = false, suspended = false, embedded = false, initialEditing = false, embeddedSummary }: VoucherInfoModalProps) {
+export default function VoucherInfoModal({ voucher, onClose, eurFmt, fmtDate, notify, earmarks = [], budgets = [], tagDefs = [], allowVoucherDeletion = false, onReverse, onOpenAttachments, onSaveMeta, windowMode = false, suspended = false, embedded = false, initialEditing = false, embeddedSummary, embeddedAttachmentPreview }: VoucherInfoModalProps) {
   const [reimbursementDialog, setReimbursementDialog] = useState<{ id?: number; create?: boolean } | null>(null)
   const [reimbursements, setReimbursements] = useState<Reimbursement[]>([])
   useEffect(() => {
@@ -232,7 +233,7 @@ export default function VoucherInfoModal({ voucher, onClose, eurFmt, fmtDate, no
     grossAmount: grossLimit,
   })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setMetaNote(voucher.note || '')
     setMetaBudgets(budgetAssignments.map((b) => ({ budgetId: b.budgetId, amount: Number(b.amount || voucher.grossAmount || 0) })))
     setMetaEarmarks(earmarkAssignments.map((e) => ({ earmarkId: e.earmarkId, amount: Number(e.amount || voucher.grossAmount || 0) })))
@@ -381,10 +382,11 @@ Status: ${statusLabel}`
       <h3>Zuordnungen</h3>
       <BookingAssignmentEditor label="Budget" value={metaBudgets.map(item => ({ id: item.budgetId, amount: item.amount }))} options={[...availableBudgets.map(item => ({ id: item.id, label: item.label })), ...budgetAssignments.filter(item => !availableBudgets.some(option => option.id === item.budgetId)).map(item => ({ id: item.budgetId, label: item.label || `#${item.budgetId}`, unavailable: true }))]} onChange={value => setMetaBudgets(value.map(item => ({ budgetId: item.id, amount: item.amount })))} gross={grossLimit} internal={voucher.type === 'INTERNAL'} disabled={savingMeta} money={eurFmt} />
       <BookingAssignmentEditor label="Zweckbindung" value={metaEarmarks.map(item => ({ id: item.earmarkId, amount: item.amount }))} options={[...availableEarmarks.map(item => ({ id: item.id, label: `${item.code} · ${item.name}` })), ...earmarkAssignments.filter(item => !availableEarmarks.some(option => option.id === item.earmarkId)).map(item => ({ id: item.earmarkId, label: item.code || `#${item.earmarkId}`, unavailable: true }))]} onChange={value => setMetaEarmarks(value.map(item => ({ earmarkId: item.id, amount: item.amount })))} gross={grossLimit} internal={voucher.type === 'INTERNAL'} disabled={savingMeta} money={eurFmt} />
-      <h3><label htmlFor="bp-meta-note">Notiz</label></h3>
-      <textarea id="bp-meta-note" className="input bp-note-input" rows={3} placeholder="Keine Notiz hinterlegt." value={metaNote} disabled={savingMeta} onChange={event => setMetaNote(event.target.value)} />
+      <h3 id="bp-meta-note-heading">Notiz</h3>
+      <textarea aria-labelledby="bp-meta-note-heading" className="input bp-note bp-note-input" rows={1} placeholder="Keine Notiz hinterlegt." value={metaNote} disabled={savingMeta} onChange={event => setMetaNote(event.target.value)} />
       <h3>Beleg</h3>
-      <button className="btn bp-attachment" onClick={onOpenAttachments} disabled={savingMeta || !onOpenAttachments}><IconPaperclip size={18} />{voucher.fileCount ? `${voucher.fileCount} Beleg${voucher.fileCount === 1 ? '' : 'e'} anzeigen / ergänzen` : 'Beleg hinzufügen'}</button>
+      {embeddedAttachmentPreview}
+      <button className="btn bp-attachment" onClick={onOpenAttachments} disabled={savingMeta || !onOpenAttachments}><IconPaperclip size={20} />{voucher.fileCount ? `${voucher.fileCount} Beleg${voucher.fileCount === 1 ? '' : 'e'} anzeigen / ergänzen` : 'Beleg hinzufügen'}</button>
       {metaError && <p className="voucher-info-meta-error" role="alert">{metaError}</p>}
       {budgetExceedsGross && <p className="voucher-info-meta-error" role="alert">Budget-Summe übersteigt den Buchungsbetrag.</p>}
       {earmarkExceedsGross && <p className="voucher-info-meta-error" role="alert">Zweckbindungs-Summe übersteigt den Buchungsbetrag.</p>}
