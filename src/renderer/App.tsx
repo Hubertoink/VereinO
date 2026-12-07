@@ -2702,13 +2702,6 @@ function AppInner() {
               notify('error', `Update-Installation fehlgeschlagen: ${String(e?.message || e)}`)
             }
           }}
-          onDisable={async () => {
-            try {
-              await window.api?.settings?.set?.({ key: 'updates.autoCheck', value: false })
-              notify('info', 'Automatische Update-Hinweise wurden deaktiviert.')
-            } catch {}
-            setUpdatePrompt(null)
-          }}
         />
       )}
       {/* Time Filter Modal for Buchungen */}

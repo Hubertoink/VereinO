@@ -7,6 +7,13 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.1.1] - 2026-12-07
+
+### Geändert
+
+- Im Dialog „Update verfügbar“ entfällt die Schaltfläche „Nicht mehr anzeigen“.
+- Zwei Hände in Herzform kennzeichnen den Bereich „Spenden“ in den Einstellungen.
+
 ## [6.1.0] - 2026-12-07
 
 ### Hinzugefügt

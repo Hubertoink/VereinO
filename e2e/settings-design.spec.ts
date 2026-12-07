@@ -77,7 +77,7 @@ test.beforeAll(async () => {
 })
 
 async function openSettings(page: Page, profile = 'GENERAL', theme = 'earthy-tones') {
-  await page.route('http://settings-design.test/**', async (route) => {
+  await page.route('https://settings-design.test/**', async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname === '/Icon.ico') return route.fulfill({ path: 'build/Icon.ico', contentType: 'image/x-icon' })
     if (url.pathname.startsWith('/assets/') && !url.pathname.includes('..')) {
@@ -96,7 +96,7 @@ async function openSettings(page: Page, profile = 'GENERAL', theme = 'earthy-ton
       body: `<html data-theme="${theme === 'light' ? 'light' : 'dark'}" data-color-theme="${theme === 'light' ? 'professional-light' : theme}"><body><main id="root" style="padding:16px;box-sizing:border-box"></main></body></html>`
     })
   })
-  await page.goto(`http://settings-design.test/?profile=${profile}`)
+  await page.goto(`https://settings-design.test/?profile=${profile}`)
   await page.addStyleTag({ content: css })
   await page.addScriptTag({ content: script })
   await expect(page.locator('.settings-page-header h2')).toBeVisible()

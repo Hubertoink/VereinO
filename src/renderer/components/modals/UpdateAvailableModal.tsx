@@ -15,10 +15,9 @@ type Props = {
   onClose: () => void
   onDownload: () => Promise<void>
   onInstall: () => Promise<void>
-  onDisable: () => Promise<void>
 }
 
-export default function UpdateAvailableModal({ state, onClose, onDownload, onInstall, onDisable }: Props) {
+export default function UpdateAvailableModal({ state, onClose, onDownload, onInstall }: Props) {
   const version = state.downloadedVersion || state.availableVersion || 'neu'
   const isDownloading = state.status === 'downloading'
   const progress = typeof state.downloadProgress === 'number' ? Math.max(0, Math.min(100, state.downloadProgress)) : 0
@@ -52,26 +51,21 @@ export default function UpdateAvailableModal({ state, onClose, onDownload, onIns
           </div>
         )}
 
-        <div className="modal-actions-between">
-          <button className="btn ghost" onClick={() => { void onDisable() }}>
-            Nicht mehr anzeigen
-          </button>
-          <div className="modal-actions-end">
-            <button className="btn" onClick={onClose}>Schließen</button>
-            {state.status === 'downloaded' ? (
-              <button className="btn primary" onClick={() => { void onInstall() }}>
-                Installieren
-              </button>
-            ) : state.status !== 'error' ? (
-              <button
-                className="btn primary"
-                disabled={isDownloading}
-                onClick={() => { void onDownload() }}
-              >
-                {isDownloading ? 'Download läuft...' : 'Download starten'}
-              </button>
-            ) : null}
-          </div>
+        <div className="modal-actions-end">
+          <button className="btn" onClick={onClose}>Schließen</button>
+          {state.status === 'downloaded' ? (
+            <button className="btn primary" onClick={() => { void onInstall() }}>
+              Installieren
+            </button>
+          ) : state.status !== 'error' ? (
+            <button
+              className="btn primary"
+              disabled={isDownloading}
+              onClick={() => { void onDownload() }}
+            >
+              {isDownloading ? 'Download läuft...' : 'Download starten'}
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

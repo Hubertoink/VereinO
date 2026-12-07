@@ -1,5 +1,5 @@
 import React from 'react'
-import { IconRocket } from '@tabler/icons-react'
+import { IconHeartHandshake, IconRocket } from '@tabler/icons-react'
 import { TileKey } from './types'
 import type { OrganizationProfile } from '../../../../shared/classification'
 
@@ -99,13 +99,7 @@ function getSettingsIcon(key: TileKey): React.ReactNode {
         </svg>
       )
     case 'donations':
-      return (
-        <svg {...iconProps}>
-          <path d="M12 21s-7-4.35-9.5-8.2C.7 10 1.4 6.6 4.2 5.1c2.1-1.1 4.3-.3 5.8 1.3 1.5-1.6 3.7-2.4 5.8-1.3 2.8 1.5 3.5 4.9 1.7 7.7C19 16.65 12 21 12 21z" />
-          <path d="M8 12h8" />
-          <path d="M12 8v8" />
-        </svg>
-      )
+      return <IconHeartHandshake size={18} aria-hidden="true" />
     case 'paymentAccounts':
       return (
         <svg {...iconProps}>

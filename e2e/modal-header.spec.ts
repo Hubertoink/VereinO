@@ -33,7 +33,7 @@ test.beforeAll(async () => {
         const [nested, setNested] = React.useState(false)
         const close = () => { window.headerCloseCalls = (window.headerCloseCalls || 0) + 1 }
         if (kind === 'changelog') return <ChangelogModal appVersion="5.2.1" onClose={close} />
-        if (kind === 'update') return <UpdateAvailableModal state={{status: 'available', currentVersion: '5.2.0', availableVersion: '5.2.1'}} onClose={close} onDownload={async () => {}} onInstall={async () => {}} onDisable={async () => {}} />
+        if (kind === 'update') return <UpdateAvailableModal state={{status: 'available', currentVersion: '5.2.0', availableVersion: '5.2.1'}} onClose={close} onDownload={async () => {}} onInstall={async () => {}} />
         if (kind === 'party') return <PartyEditorModal initial={{name: 'OBI GmbH', iban: 'DE12500105170648489890'}} onClose={close} onSaved={() => {}} />
         if (kind === 'recurring') return <BookingPopupFrame variant="compact" anchorToTrigger={false} title="+ Dauerbuchung" subtitle="Vorlage für regelmäßig fällige Buchungen" onClose={close}><div style={{overflowY: 'auto'}}>{longBody}</div></BookingPopupFrame>
         if (kind === 'standard') return <BookingPopupFrame title="Export" onClose={close}>{longBody}</BookingPopupFrame>

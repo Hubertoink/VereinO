@@ -32,7 +32,7 @@ test.beforeAll(async () => {
         </div>
         {prompt && <UpdateAvailableModal state={{status, currentVersion:'5.2.2', availableVersion:version, downloadedVersion:status === 'downloaded' ? version : null, downloadProgress:status === 'downloading' ? 42 : null, message:null}}
           onClose={() => setPrompt(false)} onDownload={async () => { window.updateCalls.download++; setStatus('downloading') }}
-          onInstall={async () => { window.updateCalls.install++ }} onDisable={async () => {}} />}
+          onInstall={async () => { window.updateCalls.install++ }} />}
       </UpdateNoticeContext.Provider>
     }
     createRoot(document.getElementById('root')).render(<Harness />)
@@ -74,6 +74,7 @@ test('update notification appears live in the sidebar and changelog, opens the u
   await version.click()
   await update.click()
   await expect(page.getByRole('button', {name:'Installieren', exact:true})).toBeVisible()
+  await expect(page.locator('.update-modal').getByRole('button', {name: 'Nicht mehr anzeigen'})).toHaveCount(0)
   expect(await page.evaluate(() => (window as any).updateCalls.install)).toBe(0)
   await page.locator('.update-modal .modal-close-button').click()
   await version.click()
