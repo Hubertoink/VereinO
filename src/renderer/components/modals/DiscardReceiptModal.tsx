@@ -5,10 +5,18 @@ import { IconFileDescription } from '@tabler/icons-react'
 
 export default function DiscardReceiptModal({
   fileName,
+  title = 'Belegerfassung schließen?',
+  description,
+  cancelLabel = 'Weiter erfassen',
+  backgroundSelector = '.local-invoice-scan',
   onCancel,
   onDiscard
 }: {
   fileName?: string
+  title?: string
+  description?: string
+  cancelLabel?: string
+  backgroundSelector?: string
   onCancel: () => void
   onDiscard: () => void
 }) {
@@ -18,8 +26,8 @@ export default function DiscardReceiptModal({
   cancelCallback.current = onCancel
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    const scanner = document.querySelector<HTMLElement>('.local-invoice-scan')
-    if (scanner) scanner.inert = true
+    const background = document.querySelector<HTMLElement>(backgroundSelector)
+    if (background) background.inert = true
     cancelRef.current?.focus()
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -36,10 +44,10 @@ export default function DiscardReceiptModal({
     window.addEventListener('keydown', keydown, true)
     return () => {
       window.removeEventListener('keydown', keydown, true)
-      if (scanner) scanner.inert = false
+      if (background) background.inert = false
       if (previous?.isConnected) previous.focus()
     }
-  }, [])
+  }, [backgroundSelector])
   return createPortal(
     <div className="modal-overlay receipt-discard-overlay" onClick={onCancel}>
       <section
@@ -52,21 +60,17 @@ export default function DiscardReceiptModal({
       >
         <ModalHeader className="receipt-discard-modal__header">
           <IconFileDescription size={26} aria-hidden="true" />
-          <h2 id="receipt-discard-title">Belegerfassung schließen?</h2>
+          <h2 id="receipt-discard-title">{title}</h2>
         </ModalHeader>
         <p id="receipt-discard-description">
-          {fileName ? (
-            <>
-              <strong>{fileName}</strong> wurde noch nicht gespeichert.
-            </>
-          ) : (
-            'Dieser Beleg wurde noch nicht gespeichert.'
-          )}{' '}
-          Beim Verwerfen gehen deine Eingaben verloren.
+          {description ?? <>
+            {fileName ? <strong>{fileName}</strong> : 'Dieser Beleg'} wurde noch nicht gespeichert.{' '}
+            Beim Verwerfen gehen deine Eingaben verloren.
+          </>}
         </p>
         <div className="receipt-discard-modal__actions">
           <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>
-            Weiter erfassen
+            {cancelLabel}
           </button>
           <button ref={discardRef} type="button" className="btn danger" onClick={onDiscard}>
             Verwerfen

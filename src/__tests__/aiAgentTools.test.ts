@@ -9,7 +9,7 @@ jest.mock('../../electron/main/db/database', () => ({ getDb: jest.fn(), withTran
 jest.mock('../../electron/main/services/settings', () => ({ getSetting: jest.fn() }))
 jest.mock('../../electron/main/repositories/aiAgentSessions', () => ({
   getOrCreateAiAgentSession: () => ({ id: 'test-chat', title: 'Auswertung' }),
-  appendAiAgentEvent: jest.fn(), listAiAgentEvents: () => [], updateAiAgentSession: jest.fn()
+  appendAiAgentEvent: jest.fn(), listAiAgentEvents: jest.fn(() => []), updateAiAgentSession: jest.fn()
 }))
 jest.mock('../../electron/main/services/ai', () => ({
   ...jest.requireActual('../../electron/main/services/ai'),
@@ -73,6 +73,7 @@ jest.mock('../../electron/main/repositories/members', () => ({
 
 jest.mock('../../electron/main/repositories/aiAgentKnowledge', () => ({
   listAiAgentAutoRules: jest.fn(() => []),
+  matchingAiAgentAutoRules: jest.fn(() => []),
   listAiAgentMemory: jest.fn(() => []),
   upsertAiAgentAutoRule: jest.fn(),
   upsertAiAgentMemory: jest.fn()
@@ -174,6 +175,69 @@ import { VereinoMcpHost } from '../../electron/main/services/aiMcp'
 import { runAiAgent } from '../../electron/main/services/aiAgent'
 
 const mockRespond = jest.fn()
+
+test('a pasted donation email and its follow-up produce a reviewable receipt with organization defaults', async () => {
+  const name = 'donation_receipt_draft_prepare'
+  const context = { organization: { profile: 'NONPROFIT' as const } }
+  const known = { receiptType: 'MONEY', donorName: 'Erika Winter', amount: 125.5, purpose: 'Jugendförderung', donationDate: '2026-12-01' }
+  const address = 'Gartenweg 1\n68161 Mannheim'
+  const respondWithCall = (args: object, answer: string) => mockRespond.mockReset()
+    .mockResolvedValueOnce({ id: 'tool', output: [{ type: 'function_call', call_id: 'receipt', name, arguments: JSON.stringify(args) }] })
+    .mockResolvedValueOnce({ output_text: answer })
+  const settings = jest.requireMock('../../electron/main/services/settings').getSetting
+  const events = jest.requireMock('../../electron/main/repositories/aiAgentSessions')
+  const orgSettings: Record<string, string> = { 'org.address': 'Vereinsweg 2\n68239 Mannheim', 'org.cashier': 'Alex Sommer' }
+  settings.mockImplementation((key: string) => orgSettings[key])
+  try {
+    events.appendAiAgentEvent.mockClear()
+    respondWithCall(known, 'Wie lautet die Anschrift von Erika Winter und was steht oben auf eurem Schreiben vom Finanzamt?')
+    const first = await runAiAgent({ context, prompt: 'Erstelle eine Spendenbescheinigung aus dieser Mail: ' +
+      'Am 1.12.2026 habe ich 125,50 Euro für die Jugendförderung überwiesen. Erika Winter' })
+    expect(first.drafts).toEqual([])
+    expect(first.toolCalls[0].summary).toContain('donorAddress')
+    expect(first.toolCalls[0].summary).toContain('Überschrift')
+    events.listAiAgentEvents.mockReturnValueOnce(events.appendAiAgentEvent.mock.calls.map(([, event]: [string, unknown]) => event))
+    respondWithCall({ ...known, donorAddress: address, taxExemptionConfirmed: true }, 'Die Bescheinigung ist vorbereitet.')
+    const second = await runAiAgent({ context, sessionId: first.sessionId, prompt: address + '. Auf unserem Schreiben steht Freistellungsbescheid.' })
+    expect(JSON.stringify(mockRespond.mock.calls[0][0].input)).toContain('Bisherige Angaben zur Spendenbescheinigung')
+    expect(second.drafts).toHaveLength(1)
+    expect(second.drafts[0]).toMatchObject({ kind: 'donationReceipt', payload: {
+      ...known, donorAddress: address, signerName: 'Alex Sommer', place: 'Mannheim',
+      taxExemptionConfirmed: true, statuteRequirementsConfirmed: false, directUse: true,
+      waiverReimbursement: false, noMembershipContribution: false
+    } })
+  } finally { settings.mockReset() }
+})
+
+test('in-kind receipt checks value, date and item details, and only nonprofit profiles offer the tool', async () => {
+  const name = 'donation_receipt_draft_prepare'
+  const toolsFor = (profile: 'NONPROFIT' | 'GENERAL') => createAiAgentTools({ context: { organization: { profile } } })
+  expect(toolsFor('GENERAL').some(tool => tool.name === name)).toBe(false)
+  const tool = toolsFor('NONPROFIT').find(tool => tool.name === name)!
+  const input = { receiptType: 'IN_KIND', donorName: 'Erika', donorAddress: 'Gartenweg 1, Mannheim',
+    purpose: 'Jugendförderung', place: 'Mannheim', signerName: 'Alex', statuteRequirementsConfirmed: true }
+  const incomplete = await tool.run({ ...input, donationDate: '2026-02-30', amount: 0 })
+  expect(incomplete.draft).toBeUndefined()
+  expect(Object.keys((incomplete.data as { missingFields: object }).missingFields).sort()).toEqual(
+    ['amount', 'donationDate', 'itemCondition', 'itemDescription', 'valuationMethod'])
+  const complete = await tool.run({ ...input, donationDate: '2026-02-28', amount: 200, itemDescription: 'Laptop',
+    itemCondition: 'gebraucht', valuationMethod: 'Vergleichsangebot', waiverReimbursement: false })
+  expect(complete.draft).toMatchObject({ kind: 'donationReceipt', payload: { receiptType: 'IN_KIND', amount: 200, itemOrigin: 'UNBEKANNT', statuteRequirementsConfirmed: true, taxExemptionConfirmed: false } })
+})
+
+test('asks which tax notice to use, allows deferral, and preserves explicit checkbox choices', async () => {
+  const tool = createAiAgentTools({ context: { organization: { profile: 'NONPROFIT' } } }).find(item => item.name === 'donation_receipt_draft_prepare')!
+  const input = { receiptType: 'MONEY', donorName: 'Erika', donorAddress: 'Gartenweg 1', purpose: 'Jugendsport',
+    place: 'Mannheim', signerName: 'Alex', donationDate: '2026-02-28', amount: 100 }
+  for (const selected of [true, false]) {
+    const result = await tool.run({ ...input, taxExemptionConfirmed: selected, statuteRequirementsConfirmed: selected })
+    expect(result.draft).toBeUndefined()
+    expect(result.warning).toContain('später prüfen')
+  }
+  const choices = { directUse: false, noMembershipContribution: true, waiverReimbursement: true }
+  const deferred = await tool.run({ ...input, ...choices, reviewTaxNoticeLater: true })
+  expect(deferred.draft?.payload).toMatchObject({ ...choices, taxExemptionConfirmed: false, statuteRequirementsConfirmed: false })
+})
 test.each([
   ['Welche Tags werden am häufigsten genutzt?', 'master_data_list', {}, 'Testbeitrag (7)'],
   ['Welche Kategorien sind angelegt?', 'master_data_list', { sections: ['primaryClassifications'] }, 'Testkategorie'],

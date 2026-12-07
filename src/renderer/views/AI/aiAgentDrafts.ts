@@ -12,9 +12,10 @@ import type {
   AiVoucherTagActionChange
 } from './aiViewTypes'
 import type { AiVoucherUpdateChange } from './AgentVoucherUpdateCard'
+import type { AiMessage } from './aiChat'
 
 type Setter = (value: any) => void
-type Message = { role: 'assistant'; title: string; body: string; meta?: string; filePath?: string }
+type Message = Omit<AiMessage, 'id'> & { role: 'assistant' }
 
 type Input = {
   draft: TAiAgentRunOutput['drafts'][number]
@@ -44,6 +45,20 @@ export function prepareAiAgentDraft({ draft, userPrompt, pushMessage, ...setters
   const reviewMessage = (title: string, body: string) =>
     pushMessage({ role: 'assistant', title, body, meta: `Agent-Review${autoMeta}` })
 
+  if (draft.kind === 'donationReceipt') {
+    const receipt: NonNullable<AiMessage['donationReceipt']> = payload
+    const reviewNotes = [receipt.directUse
+      ? 'Im Entwurf ist vorausgewählt, dass euer Verein die Spende selbst für den angegebenen Zweck verwendet.'
+      : 'Das Feld „Unmittelbare Verwendung“ bleibt frei.']
+    if (receipt.waiverReimbursement) reviewNotes.push('Der Verzicht auf die Rückzahlung von Auslagen ist angekreuzt.')
+    if (receipt.noMembershipContribution) reviewNotes.push('Der Zusatz für eine Spende außerhalb des regulären Mitgliedsbeitrags ist angekreuzt.')
+    if (receipt.taxExemptionConfirmed) reviewNotes.push('Als Nachweis ist der Freistellungsbescheid bzw. die Anlage zum Körperschaftsteuerbescheid ausgewählt.')
+    else if (receipt.statuteRequirementsConfirmed) reviewNotes.push('Als Nachweis ist der Bescheid über eure Satzung (§ 60a AO) ausgewählt.')
+    else reviewNotes.push('Der Nachweis vom Finanzamt ist noch offen. Prüfe vor dem PDF-Export in Abschnitt 3, welcher Bescheid vorliegt.')
+    pushMessage({ role: 'assistant', title: draft.title, donationReceipt: receipt,
+      body: reviewNotes.join(' ') })
+    return
+  }
   if (draft.kind === 'reimbursementAction') {
     setters.setPendingReimbursements({ changes: (payload?.changes || []).map((change: any, i: number) => ({ ...change, id: `reimbursement-${Date.now()}-${i}`, selected: true })), sourcePrompt: userPrompt, status: 'DRAFT' })
     reviewMessage('Kostenerstattung vorbereitet', 'Bitte die Änderungen unten prüfen und freigeben.')

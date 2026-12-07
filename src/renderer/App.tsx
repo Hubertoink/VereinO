@@ -7,6 +7,7 @@ import {
   type BookingEditForm
 } from './views/BookingsPlus/bookingEdit'
 import { scannedInvoiceToBooking } from './utils/scannedInvoiceToBooking'
+import type { DonationReceiptDraft } from '../../shared/donationReceiptDraft'
 import { currentAiDraftComment } from './utils/aiBookingDraft'
 import { openReportBookings } from './utils/reportNavigation'
 import ModalHeader from './components/ModalHeader'
@@ -425,6 +426,7 @@ function AppInner() {
   const clearSearchRecord = useCallback(() => setSearchRecord(null), [])
   const [searchAttachments, setSearchAttachments] = useState(false)
   const [searchSettings, setSearchSettings] = useState<{ tile: TileKey; anchor?: string } | null>(null)
+  const [donationReceiptToReview, setDonationReceiptToReview] = useState<DonationReceiptDraft | null>(null)
   const [globalBookingQuery, setGlobalBookingQuery] = useState<string | null>(null)
   const [bookingJumpRevision, setBookingJumpRevision] = useState(0)
   const [plusCalendarSelection, setPlusCalendarSelection] = useState(() => ({
@@ -453,6 +455,7 @@ function AppInner() {
     setSearchVoucher(null)
     setSearchAttachments(false)
     setSearchSettings(null)
+    setDonationReceiptToReview(null)
     setGlobalBookingQuery(null)
     setSearchRecord(null)
     setMembersOrganizationId(org.id)
@@ -2203,6 +2206,8 @@ function AppInner() {
 
           {activePage === 'Einstellungen' && (
             <SettingsView
+              donationReceiptToReview={donationReceiptToReview}
+              onDonationReceiptOpened={() => setDonationReceiptToReview(null)}
               searchTarget={searchSettings}
               onSearchTargetOpened={() => setSearchSettings(null)}
               appLogo={appLogo}
@@ -2393,6 +2398,11 @@ function AppInner() {
           {aiViewMounted && (
             <div className="ai-view-keepalive" hidden={activePage !== 'KI'}>
               <AIView
+                onOpenDonationReceipt={draft => {
+                  setDonationReceiptToReview(draft)
+                  setSearchSettings({ tile: 'donations' })
+                  setActivePage('Einstellungen')
+                }}
                 notify={notify}
                 onBusyChange={setAiBusy}
                 onBooked={() => {

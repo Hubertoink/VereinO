@@ -1,4 +1,5 @@
 import type { ReportAnswer } from '../../../../shared/aiReporting'
+import type { DonationReceiptDraft } from '../../../../shared/donationReceiptDraft'
 
 const AI_CHAT_STORAGE_KEY = 'vereino.ai.chat.v2'
 
@@ -18,6 +19,7 @@ export type AiMessage = {
   filePath?: string
   reports?: ReportAnswer[]
   reportQuestion?: string
+  donationReceipt?: DonationReceiptDraft
   bookingDraft?: {
     agentDraftId?: string
     title?: string

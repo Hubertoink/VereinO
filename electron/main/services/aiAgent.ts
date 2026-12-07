@@ -88,6 +88,9 @@ function mergeUsage(current: AiUsage, next: AiUsage): AiUsage {
 }
 
 function eventForPrompt(event: AiAgentEventRow) {
+  if (event.toolName === 'donation_receipt_draft_prepare' && event.kind === 'call') {
+    return `Bisherige Angaben zur Spendenbescheinigung: ${JSON.stringify((event.payload as { args?: unknown } | null)?.args)}`
+  }
   const label =
     event.role === 'tool'
       ? `Tool ${event.toolName || event.kind}`
@@ -258,7 +261,8 @@ export async function runAiAgent(input: {
     updateAiAgentSession({ sessionId: session.id, title: input.prompt.slice(0, 80) })
 
   const history = listAiAgentEvents(session.id, 60)
-    .filter(event => event.role === 'user' || event.role === 'assistant')
+    .filter(event => event.role === 'user' || event.role === 'assistant' ||
+      (event.toolName === 'donation_receipt_draft_prepare' && event.kind === 'call'))
     .slice(-8)
   appendAiAgentEvent(session.id, {
     role: 'user',

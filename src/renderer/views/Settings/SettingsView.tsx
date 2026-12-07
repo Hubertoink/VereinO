@@ -211,7 +211,8 @@ export function SettingsView(props: SettingsProps) {
 
       {activeTile === 'categories' && <CategoriesPane notify={props.notify} />}
 
-      {activeTile === 'donations' && props.organizationProfile === 'NONPROFIT' && <DonationsPane notify={props.notify} />}
+      {activeTile === 'donations' && props.organizationProfile === 'NONPROFIT' && <DonationsPane notify={props.notify}
+        receiptToReview={props.donationReceiptToReview} onReceiptOpened={props.onDonationReceiptOpened} />}
 
       {activeTile === 'paymentAccounts' && (
         <PaymentAccountsPane

@@ -542,6 +542,7 @@ export const AiAgentDraft = z.object({
     'earmarkChange',
     'bankLink',
     'invoiceAction',
+    'donationReceipt',
     'reimbursementAction',
     'reportExport'
   ]),

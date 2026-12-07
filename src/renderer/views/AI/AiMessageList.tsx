@@ -13,6 +13,7 @@ type Props = {
   onOpenJob: (id: number) => void
   onOpenBookingDraftFromJob: (id: number) => void
   onOpenMessageDraft: (draft: BookingDraft) => void
+  onOpenDonationReceipt: (draft: NonNullable<AiMessage['donationReceipt']>) => void
   onShowFile: (path: string) => void
   onReportFollowUp?: (question: string, scope: ReportScope) => void
   busy?: boolean
@@ -24,6 +25,7 @@ export function AiMessageList({
   onOpenJob,
   onOpenBookingDraftFromJob,
   onOpenMessageDraft,
+  onOpenDonationReceipt,
   onShowFile,
   onReportFollowUp,
   busy = false
@@ -51,6 +53,7 @@ export function AiMessageList({
           {message.bookingDraft && <button className="btn" type="button" disabled={message.bookingDraft.status === 'SAVED'} onClick={() => onOpenMessageDraft(message.bookingDraft!)}>
             {message.bookingDraft.status === 'SAVED' ? message.bookingDraft.voucherNo ? `Erstellt · ${message.bookingDraft.voucherNo}` : 'Erstellt' : 'Buchungsentwurf öffnen'}
           </button>}
+          {message.donationReceipt && <button className="btn" type="button" onClick={() => onOpenDonationReceipt(message.donationReceipt!)}>Spendenbescheinigung prüfen</button>}
           {message.filePath && <button className="btn" type="button" onClick={() => onShowFile(message.filePath!)}>Im Ordner anzeigen</button>}
         </article>
       })}

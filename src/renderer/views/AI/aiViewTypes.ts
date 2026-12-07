@@ -29,6 +29,7 @@ export type Notify = (
 ) => void
 
 export type Props = {
+  onOpenDonationReceipt: (draft: NonNullable<AiMessage['donationReceipt']>) => void
   notify: Notify
   onBooked?: () => void
   onBusyChange?: (busy: boolean) => void

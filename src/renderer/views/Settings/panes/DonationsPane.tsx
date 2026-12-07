@@ -1,7 +1,8 @@
 import { SettingsPageHeader } from '../components/SettingsPageHeader'
 import React from 'react'
 import type { OrgPaneProps } from '../types'
-import DonationReceiptModal, { DonationReceiptDraft } from '../../../components/modals/DonationReceiptModal'
+import DonationReceiptModal from '../../../components/modals/DonationReceiptModal'
+import type { DonationReceiptDraft } from '../../../../../shared/donationReceiptDraft'
 
 interface DonationsDefaults {
   taxOffice: string
@@ -37,7 +38,10 @@ function normalizeDraft(input: Partial<DonationReceiptDraft>): DonationReceiptDr
   }
 }
 
-export function DonationsPane({ notify }: OrgPaneProps) {
+export function DonationsPane({ notify, receiptToReview, onReceiptOpened }: OrgPaneProps & {
+  receiptToReview?: DonationReceiptDraft | null
+  onReceiptOpened?: () => void
+}) {
   const [busy, setBusy] = React.useState(false)
   const [defaults, setDefaults] = React.useState<DonationsDefaults>({
     taxOffice: '',
@@ -53,6 +57,14 @@ export function DonationsPane({ notify }: OrgPaneProps) {
   const [drafts, setDrafts] = React.useState<DonationReceiptDraft[]>([])
   const [editingDraft, setEditingDraft] = React.useState<DonationReceiptDraft | null>(null)
   const [showModal, setShowModal] = React.useState(false)
+  const [loaded, setLoaded] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!loaded || !receiptToReview) return
+    setEditingDraft(drafts.find(draft => draft.id === receiptToReview.id) ?? receiptToReview)
+    setShowModal(true)
+    onReceiptOpened?.()
+  }, [loaded, receiptToReview, onReceiptOpened, drafts])
 
   React.useEffect(() => {
     let cancelled = false
@@ -94,6 +106,7 @@ export function DonationsPane({ notify }: OrgPaneProps) {
         const rawDrafts = Array.isArray(savedDrafts?.value) ? savedDrafts?.value : []
         const normalized = rawDrafts.map((entry) => normalizeDraft(entry as Partial<DonationReceiptDraft>))
         setDrafts(sortedDrafts(normalized))
+        setLoaded(true)
       } catch (e: any) {
         notify('error', e?.message || String(e))
       }
@@ -122,8 +135,8 @@ export function DonationsPane({ notify }: OrgPaneProps) {
 
   async function persistDrafts(nextDrafts: DonationReceiptDraft[]) {
     const sorted = sortedDrafts(nextDrafts)
-    setDrafts(sorted)
     await window.api?.settings?.set({ key: 'donation.moneyReceiptDrafts', value: sorted })
+    setDrafts(sorted)
   }
 
   async function saveDraft(draft: DonationReceiptDraft) {
@@ -217,6 +230,7 @@ export function DonationsPane({ notify }: OrgPaneProps) {
             ...defaults
           }}
           initialDraft={editingDraft}
+          initiallyUnsaved={!!editingDraft && !drafts.some(draft => draft.id === editingDraft.id)}
           onClose={() => {
             setShowModal(false)
             setEditingDraft(null)

@@ -3,6 +3,7 @@ import { normalizeLookup } from '../../../shared/textLookup'
 import { currentAiBookingComment } from './aiBookingPolicy'
 import { createAiMasterData, getAiMasterDataPermissions, resolveAiMasterData } from './aiMasterData'
 import { createReimbursementTools } from './aiReimbursementTools'
+import { donationReceiptTool } from './aiDonationReceiptTool'
 import { bankDraftSourceFromTransaction } from '../../../shared/bankDraftSource'
 import { z } from 'zod'
 import { BrowserWindow } from 'electron'
@@ -26,7 +27,7 @@ import type { AiUsage } from './ai'
 import type { ReportAnswer } from '../../../shared/aiReporting'
 
 export type AiAgentDraft = {
-  kind: 'reimbursementAction' | 'booking' | 'recurringBooking' | 'partyChange' | 'voucherUpdate' | 'voucherReverse' | 'voucherRebook' | 'memberCreate' | 'memberUpdate' | 'contributionPaymentLink' | 'tagChange' | 'budgetChange' | 'earmarkChange' | 'bankLink' | 'invoiceAction' | 'reportExport'
+  kind: 'donationReceipt' | 'reimbursementAction' | 'booking' | 'recurringBooking' | 'partyChange' | 'voucherUpdate' | 'voucherReverse' | 'voucherRebook' | 'memberCreate' | 'memberUpdate' | 'contributionPaymentLink' | 'tagChange' | 'budgetChange' | 'earmarkChange' | 'bankLink' | 'invoiceAction' | 'reportExport'
   title: string
   payload: unknown
   autoApproval?: {
@@ -616,6 +617,7 @@ export function createAiAgentTools(input: { context: AiContext; readOverview?: (
   }
   return [
     ...createReimbursementTools(),
+    ...(input.context.organization?.profile === 'NONPROFIT' ? [donationReceiptTool] : []),
     {
       name: 'master_data_create',
       description: 'Legt einen sinnvollen Tag, ein Budget, eine Zweckbindung, einen Lieferanten oder Kunden sofort an, ausschließlich bei aktiver Nutzerfreigabe für diesen Bereich. Verwendet bestehende Einträge wieder. Keine Änderungen oder Löschungen. Budgets starten mit Planbetrag 0; Jahr und Sphäre sind erforderlich. Zweckbindungen benötigen code. Liefert die echte ID zur Verwendung im Buchungsentwurf.',

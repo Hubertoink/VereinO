@@ -21635,7 +21635,7 @@ html.receipt-widget-document::before { content: none !important; display: none !
 .donations-footer { flex-shrink: 0; padding: 14px 20px; border-top: 1px solid var(--border); gap: 12px; }
 .donations-footer .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 @media (max-width: 1000px) {
-  .donations-workspace { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .donations-workspace { display: block; overflow-y: auto; }
   .donations-modal-body { overflow: visible; }
   .donations-preview { border-left: 0; border-top: 1px solid var(--border); }
   .donations-preview-scroll { overflow: visible; }

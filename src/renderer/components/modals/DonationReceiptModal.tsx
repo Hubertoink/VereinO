@@ -2,29 +2,9 @@ import ModalHeader, { ModalCloseButton } from '../ModalHeader'
 import React from 'react'
 import { createPortal } from 'react-dom'
 import { buildDonationReceiptHtml } from '../../../../shared/donationReceiptTemplate'
+import { createDonationReceiptDraft, donationReceiptErrors, type DonationReceiptDraft } from '../../../../shared/donationReceiptDraft'
 import DonationReceiptPreview from './DonationReceiptPreview'
-
-export interface DonationReceiptDraft {
-  id: string
-  receiptType: 'MONEY' | 'IN_KIND'
-  donorName: string
-  donorAddress: string
-  amount: number
-  itemDescription: string
-  itemCondition: string
-  itemOrigin: 'PRIVAT' | 'BETRIEB' | 'UNBEKANNT'
-  valuationMethod: string
-  donationDate: string
-  purpose: string
-  receiptDate: string
-  place: string
-  waiverReimbursement: boolean
-  taxExemptionConfirmed: boolean
-  statuteRequirementsConfirmed: boolean
-  directUse: boolean
-  noMembershipContribution: boolean
-  signerName: string
-}
+import DiscardReceiptModal from './DiscardReceiptModal'
 
 interface DonationReceiptDefaults {
   orgName: string
@@ -39,59 +19,40 @@ interface DonationReceiptDefaults {
 interface DonationReceiptModalProps {
   notify: (type: 'success' | 'error' | 'info', text: string, ms?: number) => void
   defaults: DonationReceiptDefaults
+  initiallyUnsaved?: boolean
   initialDraft?: DonationReceiptDraft | null
   onClose: () => void
   onSaveDraft: (draft: DonationReceiptDraft) => Promise<void>
 }
 
-function createEmptyDraft(defaults: DonationReceiptDefaults): DonationReceiptDraft {
-  return {
-    id: `draft-${Date.now()}`,
-    receiptType: 'MONEY',
-    donorName: '',
-    donorAddress: '',
-    amount: 0,
-    itemDescription: '',
-    itemCondition: '',
-    itemOrigin: 'PRIVAT',
-    valuationMethod: '',
-    donationDate: new Date().toISOString().slice(0, 10),
-    purpose: '',
-    receiptDate: new Date().toISOString().slice(0, 10),
-    place: (() => {
-      const parts = String(defaults.orgAddress || '').trim().split(/\n+/)
-      const last = parts.at(-1) || ''
-      const cityMatch = last.match(/\d{4,5}\s+(.+)$/)
-      return cityMatch?.[1] || ''
-    })(),
-    waiverReimbursement: false,
-    taxExemptionConfirmed: true,
-    statuteRequirementsConfirmed: true,
-    directUse: false,
-    noMembershipContribution: false,
-    signerName: defaults.cashier || ''
-  }
-}
-
 const OFFICIAL_TEMPLATE_URL = 'https://ao.bundesfinanzministerium.de/esth/2019/C-Anhaenge/Anhang-37/I/inhalt.html'
 
-export default function DonationReceiptModal({ notify, defaults, initialDraft, onClose, onSaveDraft }: DonationReceiptModalProps) {
-  const [draft, setDraft] = React.useState<DonationReceiptDraft>(() => initialDraft || createEmptyDraft(defaults))
+export default function DonationReceiptModal({ notify, defaults, initialDraft, initiallyUnsaved, onClose, onSaveDraft }: DonationReceiptModalProps) {
+  const [draft, setDraft] = React.useState<DonationReceiptDraft>(() => initialDraft || createDonationReceiptDraft(defaults))
+  const [savedDraft, setSavedDraft] = React.useState(initiallyUnsaved ? null : draft)
+  const [confirmDiscard, setConfirmDiscard] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [submitted, setSubmitted] = React.useState(false)
   const formRef = React.useRef<HTMLDivElement>(null)
   const [infoModal, setInfoModal] = React.useState<string | null>(null)
 
+  const hasChanges = !savedDraft || (Object.keys(draft) as (keyof DonationReceiptDraft)[]).some(key => draft[key] !== savedDraft[key])
+  const requestClose = React.useCallback(() => {
+    if (busy) return
+    if (hasChanges) setConfirmDiscard(true)
+    else onClose()
+  }, [busy, hasChanges, onClose])
+
   React.useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape' && !busy) {
         if (infoModal) setInfoModal(null)
-        else onClose()
+        else requestClose()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onClose, infoModal])
+  }, [busy, requestClose, infoModal])
 
   function update<K extends keyof DonationReceiptDraft>(key: K, value: DonationReceiptDraft[K]) {
     setDraft((prev) => ({ ...prev, [key]: value }))
@@ -105,24 +66,7 @@ export default function DonationReceiptModal({ notify, defaults, initialDraft, o
     }
   }
 
-  const errors: Partial<Record<keyof DonationReceiptDraft, string>> = {}
-  for (const [key, message] of Object.entries({
-    donorName: 'Bitte den Namen des Zuwendenden eingeben.',
-    donorAddress: 'Bitte die Anschrift des Zuwendenden eingeben.',
-    donationDate: 'Bitte den Tag der Zuwendung angeben.',
-    purpose: 'Bitte den begünstigten Zweck eingeben.',
-    receiptDate: 'Bitte das Ausstellungsdatum angeben.',
-    place: 'Bitte den Ort der Ausstellung eingeben.',
-    signerName: 'Bitte den Unterzeichner eingeben.',
-    ...(draft.receiptType === 'IN_KIND' ? {
-      itemDescription: 'Bitte die Sachzuwendung bezeichnen.',
-      itemCondition: 'Bitte den Zustand angeben.',
-      valuationMethod: 'Bitte die Grundlage der Wertermittlung angeben.'
-    } : {})
-  })) {
-    if (!String(draft[key as keyof DonationReceiptDraft] || '').trim()) errors[key as keyof DonationReceiptDraft] = message
-  }
-  if (!Number.isFinite(draft.amount) || draft.amount <= 0) errors.amount = 'Bitte einen Betrag größer als 0 eingeben.'
+  const errors = donationReceiptErrors(draft)
 
   function fieldProps(key: keyof DonationReceiptDraft) {
     return { id: `donation-${key}`, 'aria-required': true,
@@ -154,6 +98,7 @@ export default function DonationReceiptModal({ notify, defaults, initialDraft, o
     setBusy(true)
     try {
       await onSaveDraft({ ...draft, amount: Number(draft.amount) })
+      setSavedDraft(draft)
       notify('success', 'Entwurf gespeichert')
     } catch (e: any) {
       notify('error', e?.message || String(e))
@@ -187,28 +132,28 @@ export default function DonationReceiptModal({ notify, defaults, initialDraft, o
   const verwendungInfos: Record<string, { title: string; text: string }> = {
     waiverReimbursement: {
       title: 'Verzicht auf Aufwendungserstattung',
-      text: 'Der Zuwendende erklärt, dass es sich um den Verzicht auf die Erstattung von Aufwendungen handelt. Das betrifft z. B. ehrenamtliche Tätigkeiten, bei denen auf eine Vergütung oder Kostenerstattung verzichtet wird.'
+      text: 'Hat jemand Kosten für euren Verein übernommen und Anspruch auf Rückzahlung, etwa für eine Fahrt? Wenn die Person ausdrücklich auf diese Rückzahlung verzichtet und euch den Betrag spendet, setzt ihr hier den Haken. Bei einer normalen Überweisung bleibt das Feld frei.'
     },
     taxExemptionConfirmed: {
       title: 'Freistellungsbescheid / Körperschaftsteuerbescheid',
-      text: 'Diesen Haken setzen Sie nur, wenn für den Verein ein passender Freistellungsbescheid oder eine Anlage zum Körperschaftsteuerbescheid für den letzten Veranlagungszeitraum vorliegt und die Formulierung im Muster deshalb zutrifft.'
+      text: 'Schaut auf das Schreiben, mit dem das Finanzamt die Steuerbefreiung eures Vereins für den letzten geprüften Zeitraum bestätigt. Trägt es die Überschrift „Freistellungsbescheid“ oder „Anlage zum Körperschaftsteuerbescheid“, wählt ihr dieses Feld.'
     },
     statuteRequirementsConfirmed: {
       title: 'Feststellung nach § 60a AO',
-      text: 'Diesen Haken setzen Sie, wenn die Einhaltung der satzungsmäßigen Voraussetzungen nach §§ 51, 59, 60 und 61 AO mit Bescheid des Finanzamts nach § 60a AO gesondert festgestellt wurde und die Aussage im Formular übernommen werden darf.'
+      text: 'Hat das Finanzamt bisher nur bestätigt, dass eure Satzung die Voraussetzungen für die Gemeinnützigkeit erfüllt? Auf diesem Schreiben steht meist „Feststellung der satzungsmäßigen Voraussetzungen“ und „§ 60a AO“. Wenn das euer Nachweis ist, wählt ihr dieses Feld.'
     },
     directUse: {
       title: 'Unmittelbare Verwendung',
-      text: 'Diese Option passt für den Regelfall, in dem die empfangende Organisation die Zuwendung selbst für den angegebenen steuerbegünstigten Zweck verwendet.'
+      text: 'Kauft euer Verein mit der Spende zum Beispiel Material für die eigene Jugendgruppe, setzt ihr den Haken. Gebt ihr die Spende an eine andere Organisation weiter, bleibt das Feld frei.'
     },
     noMembershipContribution: {
       title: 'Kein Mitgliedsbeitrag',
-      text: 'Diesen Haken setzen Sie nur, wenn die Einrichtung zu den Fällen gehört, bei denen Mitgliedsbeiträge steuerlich nicht abziehbar sind, und die konkrete Zahlung gerade kein solcher ausgeschlossener Mitgliedsbeitrag ist. Für normale Spenden an einen gemeinnützigen Verein kann die Kassiererin oder der Kassier hier bewusst entscheiden, ob der Zusatz benötigt wird.'
+      text: 'Dieses Feld betrifft Vereine, deren Mitglieder ihre regulären Beiträge nicht von der Steuer absetzen können. Trifft das auf euch zu und bescheinigt ihr eine freiwillige Spende, setzt ihr den Haken. Für den regulären Mitgliedsbeitrag bleibt er frei.'
     }
   }
 
   return createPortal(
-    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="donations-title" onClick={() => { if (!busy) onClose() }}>
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="donations-title" onClick={requestClose}>
       <div className="modal modal-wide donations-modal" onClick={(e) => e.stopPropagation()}>
         <div className="donations-modal-sticky">
           <ModalHeader className="modal-header">
@@ -233,7 +178,7 @@ export default function DonationReceiptModal({ notify, defaults, initialDraft, o
                   <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" />
                 </svg>
               </button>
-              <ModalCloseButton onClick={onClose} disabled={busy} aria-label="Schließen" />
+              <ModalCloseButton onClick={requestClose} disabled={busy} aria-label="Schließen" />
             </div>
           </ModalHeader>
 
@@ -420,6 +365,14 @@ export default function DonationReceiptModal({ notify, defaults, initialDraft, o
               </button>
             </div>
           </div>
+        {confirmDiscard && <DiscardReceiptModal
+          title="Spendenbescheinigung schließen?"
+          description="Die Spendenbescheinigung enthält ungespeicherte Änderungen."
+          cancelLabel="Weiter bearbeiten"
+          backgroundSelector=".donations-modal"
+          onCancel={() => setConfirmDiscard(false)}
+          onDiscard={onClose}
+        />}
       </div>
     </div>,
     document.body

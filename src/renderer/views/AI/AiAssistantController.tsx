@@ -115,7 +115,7 @@ function formatAiUsage(usage?: TAiJobsGetOutput['usage'] | null) {
   return `${tokens} Tokens · ${cost}`
 }
 
-export default function AiAssistantController({ notify, onBooked, onBusyChange }: Props) {
+export default function AiAssistantController({ notify, onBooked, onBusyChange, onOpenDonationReceipt }: Props) {
   const {
     historyButtonRef,
     agentContextButtonRef,
@@ -4553,6 +4553,7 @@ export default function AiAssistantController({ notify, onBooked, onBusyChange }
             onOpenJob={(id) => void openJob(id)}
             onOpenBookingDraftFromJob={(id) => void openBookingDraftFromJobId(id)}
             onOpenMessageDraft={openMessageBookingDraft}
+            onOpenDonationReceipt={onOpenDonationReceipt}
             onShowFile={(path) => void window.api.shell.showItemInFolder(path)}
             busy={busy}
             onReportFollowUp={(question, scope) => {

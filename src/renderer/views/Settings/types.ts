@@ -5,6 +5,7 @@
  */
 
 import type { NavKey } from '../../utils/navItems'
+import type { DonationReceiptDraft } from '../../../../shared/donationReceiptDraft'
 import type {
   BackgroundImage,
   DisplayDensity,
@@ -119,6 +120,8 @@ export interface PaymentAccount {
 // ============================================================================
 
 export interface SettingsProps {
+  donationReceiptToReview?: DonationReceiptDraft | null
+  onDonationReceiptOpened?: () => void
   searchTarget?: { tile: TileKey; anchor?: string } | null
   onSearchTargetOpened?: () => void
   appLogo: string

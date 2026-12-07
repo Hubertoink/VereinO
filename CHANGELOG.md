@@ -7,6 +7,17 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-07
+
+### Hinzugefügt
+
+- Gemeinnützige Vereine können im KI-Chat aus einer Spendenmail oder eigenen Angaben einen Entwurf für eine Geld- oder Sachspendenbescheinigung vorbereiten. Der Assistent fragt fehlende Angaben ab. Der Entwurf lässt sich im Spendenformular prüfen, speichern und als PDF exportieren.
+
+### Geändert
+
+- Das Spendenformular fragt vor dem Verwerfen ungespeicherter Änderungen nach. Die Hilfetexte erklären die Auswahlfelder anhand von Beispielen aus dem Vereinsalltag.
+- In schmalen Fenstern lassen sich Formular und Vorschau untereinander durchscrollen.
+
 ## [6.0.1] - 2026-11-30
 
 ### Hinzugefügt
