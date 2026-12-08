@@ -7,6 +7,12 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.1.3] - 2026-12-08
+
+### Behoben
+
+- Die Wellen auf „KI“, „KI-Buchung“ und „Batch-KI“ bleiben beim Verlassen mit der Maus an ihrer aktuellen Position stehen. Beim nächsten Überfahren bewegen sie sich von dort aus weiter. Während einer KI-Verarbeitung laufen sie weiter.
+
 ## [6.1.2] - 2026-12-08
 
 ### Geändert

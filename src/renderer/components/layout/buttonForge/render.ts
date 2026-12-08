@@ -99,10 +99,7 @@ export function attachButton(host: HTMLElement, compact: boolean, variant: WaveV
   function sync() {
     cancelAnimationFrame(frame)
     previous = 0
-    if ((!running && !hovered) || reduced.matches) {
-      elapsed = 0
-      draw()
-    } else if (visible && !document.hidden) {
+    if ((running || hovered) && !reduced.matches && visible && !document.hidden) {
       frame = requestAnimationFrame(tick)
     }
   }
