@@ -43,7 +43,7 @@ export default function ReportsInOutLines(props: { activateKey?: number; from?: 
   const yTicks = (() => {
     const step = niceStep(maxVal, 6)
     const arr: number[] = []
-    for (let v = 0; v <= maxVal; v += step) arr.push(Math.round(v))
+    for (let v = 0; v <= maxVal; v += step) arr.push(v)
     return arr
   })()
   return (
@@ -75,10 +75,12 @@ export default function ReportsInOutLines(props: { activateKey?: number; from?: 
             )
           })()}
           <svg width={width} height={height} role="img" aria-label="IN vs OUT">
-            {/* Y-Achse Grid + Labels */}
+            {months.map((month, i) => (
+              <line key={month} className="report-chart-month-guide" x1={xFor(i)} x2={xFor(i)} y1={margin.top} y2={margin.top + innerH} />
+            ))}
             {yTicks.map((v, i) => (
               <g key={i}>
-                <line x1={margin.left} x2={width - margin.right} y1={yFor(v)} y2={yFor(v)} stroke="var(--border)" opacity={0.25} />
+                <line className={v === 0 ? 'report-chart-zero' : 'report-chart-value-guide'} x1={margin.left} x2={width - margin.right} y1={yFor(v)} y2={yFor(v)} />
                 <text x={margin.left - 6} y={yFor(v) + 4} fill="var(--text-dim)" fontSize={11} fontWeight={500} textAnchor="end">{eurFmt.format(v)}</text>
               </g>
             ))}

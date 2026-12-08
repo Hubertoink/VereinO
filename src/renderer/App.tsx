@@ -491,6 +491,7 @@ function AppInner() {
     }
   }, [isClassicBookings, refreshKey])
   const [aiBusy, setAiBusy] = useState(false)
+  useEffect(() => window.api.ai?.onActivityChanged?.(setAiBusy), [])
   const [aiViewMounted, setAiViewMounted] = useState(() => activePage === 'KI')
   const requiredNavItems = useMemo(
     () => new Set<NavKey>(['Dashboard', 'Buchungen', 'Einstellungen']),
@@ -1931,7 +1932,7 @@ function AppInner() {
           <AppSidebar
             globalSearch={globalSearch}
             workYearControl={collapsed => <WorkYearWidget collapsed={collapsed} onYearEnd={() => openSettingsTile('yearEnd')} />}
-            footerActions={useSidebarActions ? <SidebarBookingActions onNewBooking={triggerBookingEntry} onNewInvoice={openJournalInvoiceScan} onReview={id => void reviewBatchInvoice(id)} notify={notify} paymentAccounts={paymentAccounts} /> : undefined}
+            footerActions={useSidebarActions ? <SidebarBookingActions aiBusy={aiBusy} onNewBooking={triggerBookingEntry} onNewInvoice={openJournalInvoiceScan} onReview={id => void reviewBatchInvoice(id)} notify={notify} paymentAccounts={paymentAccounts} /> : undefined}
             availableItems={navItems}
             visibleNavItems={visibleNavItems}
             requiredNavItems={requiredNavItems}
@@ -2404,7 +2405,6 @@ function AppInner() {
                   setActivePage('Einstellungen')
                 }}
                 notify={notify}
-                onBusyChange={setAiBusy}
                 onBooked={() => {
                   dispatchDataChanged(['vouchers', 'members', 'budgets', 'earmarks'])
                 }}

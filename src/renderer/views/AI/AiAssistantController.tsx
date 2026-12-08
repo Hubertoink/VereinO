@@ -55,6 +55,7 @@ import {
 import {
   clearAiChatSnapshot,
   readAiChatSnapshot,
+  restoreExportMessages,
   writeAiChatSnapshot,
   type AiMessage
 } from './aiChat'
@@ -115,7 +116,7 @@ function formatAiUsage(usage?: TAiJobsGetOutput['usage'] | null) {
   return `${tokens} Tokens · ${cost}`
 }
 
-export default function AiAssistantController({ notify, onBooked, onBusyChange, onOpenDonationReceipt }: Props) {
+export default function AiAssistantController({ notify, onBooked, onOpenDonationReceipt }: Props) {
   const {
     historyButtonRef,
     agentContextButtonRef,
@@ -252,9 +253,6 @@ export default function AiAssistantController({ notify, onBooked, onBusyChange, 
     setBusy
   })
   const { agentMemory, agentAutoRules, loadAgentKnowledge } = useAiAgentKnowledge()
-  useEffect(() => {
-    onBusyChange?.(busy)
-  }, [busy, onBusyChange])
 
   const hasOpenReviewWorkflow = () =>
     !!selectedJob ||
@@ -621,7 +619,7 @@ export default function AiAssistantController({ notify, onBooked, onBusyChange, 
       chatOrganization.current = resolvedOrganizationId
       setChatSnapshotReady(false)
       setActiveOrganizationId(resolvedOrganizationId)
-      setMessages(snapshot.messages || [])
+      setMessages(restoreExportMessages(snapshot.messages || []))
       restoreAgentSession(snapshot.agentSessionId)
       setSelectedJob(null)
       setSelectedJobId(snapshot.selectedJobId || null)

@@ -7,6 +7,18 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.1.2] - 2026-12-08
+
+### Geändert
+
+- Die Schaltflächen „KI“, „KI-Buchung“ und „Batch-KI“ greifen die Akzentfarbe des Themes auf. Ihre Wellen bewegen sich beim Überfahren mit der Maus und während der KI-Verarbeitung. Die Einstellung für reduzierte Bewegung wird berücksichtigt.
+- Das Monatsdiagramm im Dashboard öffnet beim neuesten Monat. Hilfslinien in den Reports erleichtern die Zuordnung von Balken und Linien zum jeweiligen Monat.
+- Auf der Mitgliederseite entfallen überflüssige Trennlinien und der Streifen unter der letzten Tabellenzeile. Die Vorstandstabelle hat mehr Abstand zur Überschrift.
+
+### Behoben
+
+- Der KI-Chat beantwortet Fragen zu Tags und Kategorien direkt im Gespräch. Einen PDF-Export erstellt er auf ausdrücklichen Wunsch. Doppelte Ausgaben für denselben Export werden zusammengeführt. Ein kompakter Button mit PDF-Symbol öffnet den Speicherort.
+
 ## [6.1.1] - 2026-12-07
 
 ### Geändert

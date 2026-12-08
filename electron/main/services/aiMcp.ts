@@ -58,7 +58,7 @@ type McpToolDefinition = {
   annotations?: {
     readOnlyHint?: boolean
   }
-  _meta?: Record<string, unknown>
+  _meta?: { vereino?: { safety?: string; parameters?: Record<string, unknown> } }
 }
 
 function isRecord(value: unknown): value is JsonSchemaObject {
@@ -339,7 +339,7 @@ function mcpResultToAiAgentToolResult(result: any): AiAgentToolResult {
 }
 
 function providerToolSchema(tool: McpToolDefinition) {
-  const original = (tool._meta as any)?.vereino?.parameters
+  const original = tool._meta?.vereino?.parameters
   return isRecord(original) ? original : tool.inputSchema
 }
 

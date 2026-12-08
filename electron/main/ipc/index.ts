@@ -1,5 +1,6 @@
 import { registerJournalHandlers } from './journal'
 import { assertPublicSetting } from '../services/aiCredentials'
+import { aiActivity, isAiRunning, withAiActivity } from '../services/aiActivity'
 import { MemberHistoryInput, MemberHistoryOutput } from '../../../shared/memberHistory'
 import { getMemberHistory } from '../repositories/memberHistory'
 import { GroupChangeSchema, MemberAudienceSchema } from '../../../shared/memberGroups'
@@ -738,6 +739,12 @@ import { registerReimbursementHandlers } from './reimbursements'
 import { registerMembersImportHandlers } from './membersImport'
 
 export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
+  ipcMain.handle('ai.activity.get', isAiRunning)
+  aiActivity.on('change', (running: boolean) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.webContents.isDestroyed()) win.webContents.send('ai:activity-changed', running)
+    }
+  })
   registerReimbursementHandlers()
   registerMembersImportHandlers(() => notifyDataChanged(['members']))
   ipcMain.handle('receiptWidget.open', () => options.receiptWidget?.open() ?? { ok: false })
@@ -1406,7 +1413,7 @@ export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
       loadAiAgentService(),
       loadAiContextService()
     ])
-    const result = await runAiAgent({ ...parsed, context: buildAiAgentContext(), readOverview: buildAiContext })
+    const result = await withAiActivity(() => runAiAgent({ ...parsed, context: buildAiAgentContext(), readOverview: buildAiContext }))
     if (result.toolCalls.some(call => call.ok && ['master_data_create', 'booking_draft_prepare'].includes(call.name))) notifyDataChanged(['tags', 'budgets', 'earmarks', 'parties'])
     return AiAgentRunOutput.parse(result)
   })

@@ -76,7 +76,6 @@ export default function ReportsMonthlyChart(props: { activateKey?: number; from?
   const width = Math.max(containerW || 0, minWidth)
   const height = innerH + margin.top + margin.bottom
   const yBase = margin.top
-  const yAxisX = margin.left - 2
   const innerW = width - (margin.left + margin.right)
   const groupW = innerW / Math.max(1, months.length)
   const monthLabel = (m: string, withYear = false) => {
@@ -172,10 +171,12 @@ export default function ReportsMonthlyChart(props: { activateKey?: number; from?
             )
           })()}
           <svg ref={svgRef} width={width} height={height} role="img" aria-label="Monatsverlauf" onMouseMove={mouseMove} onMouseLeave={() => setHoverIdx(null)}>
-            {/* Y-Achse Grid + Labels */}
+            {months.map((month, i) => (
+              <line key={month} className="report-chart-month-guide" x1={xFor(i) + barW} x2={xFor(i) + barW} y1={margin.top} y2={margin.top + innerH} />
+            ))}
             {yTicks.map((v, i) => (
               <g key={`ytick-${i}`}>
-                <line x1={margin.left} y1={yFor(v)} x2={width - margin.right} y2={yFor(v)} stroke="var(--border)" opacity={0.25} />
+                <line className={v === 0 ? 'report-chart-zero' : 'report-chart-value-guide'} x1={margin.left} y1={yFor(v)} x2={width - margin.right} y2={yFor(v)} />
                 <text x={margin.left - 6} y={yFor(v) + 4} fill="var(--text-dim)" fontSize={11} fontWeight={500} textAnchor="end">{eurFmt.format(v)}</text>
               </g>
             ))}
@@ -210,7 +211,6 @@ export default function ReportsMonthlyChart(props: { activateKey?: number; from?
                 })}
               </g>
             )}
-            <line x1={yAxisX} y1={yFor(0)} x2={width - margin.right} y2={yFor(0)} stroke="var(--border)" />
             {yearText && (
               <text x={Math.round(width / 2)} y={yBase + innerH + 34} textAnchor="middle" fontSize="11" fill="var(--text-dim)">{yearText}</text>
             )}

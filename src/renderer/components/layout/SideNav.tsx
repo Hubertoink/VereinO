@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useState } from 'react'
 import { navItems } from '../../utils/navItems'
+import { AiNavButtonFace } from './AiNavButtonFace'
 import { getNavIcon } from '../../utils/navIcons'
 import type { NavItem, NavKey } from '../../utils/navItems'
 import { IconChevronDown, IconChevronRight, IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand } from '@tabler/icons-react'
@@ -84,8 +85,10 @@ export function SideNav({ globalSearch, dismissSidebar, workYearControl, footerA
     return <React.Fragment key={item.key}>
       <div className={`sidebar-nav-item${!collapsed && hasContents ? ' sidebar-nav-item--with-content' : ''}`}>
       <button type="button" className={`btn ghost nav-btn side-nav-btn ${collapsed ? 'has-tooltip tooltip-right' : ''} ${isActive ? 'active' : ''} ${isAiRunning ? 'ai-nav-running' : ''}`} data-shortcut-nav={item.key} onClick={() => onNavigate(item.key)} aria-current={isActive ? 'page' : undefined} aria-label={`${item.label}${isAiRunning ? ': Anfrage läuft' : ''}${showBadges && badgeCount > 0 ? `, ${badgeCount} offen` : ''}`} data-tooltip={item.label} title={collapsed ? item.label : undefined}>
-        <span className={`icon-wrapper ${navIconColorMode === 'color' ? `icon-color-${item.key}` : ''}`}>{getNavIcon(item.key)}</span>
-        {!collapsed && <span className="nav-label">{item.label}</span>}
+        {item.key === 'KI' ? <AiNavButtonFace running={isAiRunning} compact={collapsed} /> : <>
+          <span className={`icon-wrapper ${navIconColorMode === 'color' ? `icon-color-${item.key}` : ''}`}>{getNavIcon(item.key)}</span>
+          {!collapsed && <span className="nav-label">{item.label}</span>}
+        </>}
         {showBadges && badgeCount > 0 && <span className="nav-badge" aria-hidden="true">{badgeCount > 99 ? '99+' : badgeCount}</span>}
       </button>
       {!collapsed && hasContents && <button type="button" className="sidebar-section-toggle" title={toggleLabel} aria-label={toggleLabel} aria-expanded={expanded} aria-controls={contentId} onClick={() => setClosedSections(current => ({ ...current, [item.key]: expanded }))}>

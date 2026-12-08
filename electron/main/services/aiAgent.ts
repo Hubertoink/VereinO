@@ -1,5 +1,6 @@
 import type { AiAgentDraft, AiAgentToolResult } from './aiAgentTools'
 import type { ReportAnswer } from '../../../shared/aiReporting'
+import { requestsSingleStandardReport, wantsReportExport } from '../../../shared/aiExportIntent'
 import { AiReportAnswerSchema } from '../ipc/schemas/aiReporting'
 import {
   createClient,
@@ -273,12 +274,15 @@ export async function runAiAgent(input: {
 
   const mcpHost = await VereinoMcpHost.create({ context: input.context, sessionId: session.id, readOverview: input.readOverview })
   try {
+    const exportRequested = wantsReportExport(input.prompt)
     const tools = await mcpHost.listTools()
+    const disabledExports = new Set(tools.filter(tool => !exportRequested && tool._meta?.vereino?.safety === 'EXPORT').map(tool => tool.name))
+    if (exportRequested && requestsSingleStandardReport(input.prompt)) disabledExports.add('content_pdf_export')
     const toolByName = new Map(tools.map((tool) => [tool.name, tool]))
     const memory = listAiAgentMemory({ activeOnly: true, limit: 80 })
     const autoRules = listAiAgentAutoRules({ enabledOnly: true, limit: 80 })
     const instructions = await mcpHost.getAgentInstructions()
-    const providerTools = await mcpHost.providerToolDefinitions()
+    const providerTools = (await mcpHost.providerToolDefinitions()).filter(tool => !disabledExports.has(tool.name))
     const prompt = [
       'VereinO-Basiskontext:',
       JSON.stringify(input.context.organization || {}),
@@ -365,8 +369,11 @@ export async function runAiAgent(input: {
       for (const call of calls) {
         const tool = toolByName.get(call.name)
         const args = parseToolArguments(call.arguments)
-        if (!tool) {
-          const missing = { ok: false, error: `Unbekanntes Tool: ${call.name}` }
+        if (!tool || disabledExports.has(tool.name)) {
+          const error = !tool ? `Unbekanntes Tool: ${call.name}`
+            : exportRequested ? 'Für diesen Auftrag genügt der Standardbericht. Verwende den passenden Berichtsexport oder dessen bereits erzeugte Datei.'
+            : 'Für diese Nachricht wurde kein Export angefordert. Nutze bei Bedarf die Lesewerkzeuge und beantworte die Frage direkt im Chat.'
+          const missing = { ok: false, error }
           outputs.push({
             type: 'function_call_output',
             call_id: call.call_id,
@@ -550,7 +557,8 @@ export async function runAiAgent(input: {
     }
 
     const readAnswers = Array.from(completedReadTools.values(), result => result.answerText).filter(Boolean)
-    const factualAnswer = [...reports.map(report => report.summary), ...readAnswers].join('\n\n')
+    const exportAnswers = drafts.filter(draft => draft.kind === 'reportExport').map(draft => `${draft.title} wurde exportiert.`)
+    const factualAnswer = [...reports.map(report => report.summary), ...readAnswers, ...exportAnswers].join('\n\n')
     const answer = extractOutputText(response) || factualAnswer || (drafts.length
       ? 'Ich habe den passenden Review vorbereitet. Bitte prüfe die Vorschau und bestätige sie bei Bedarf.'
       : toolCalls.length

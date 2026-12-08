@@ -27,6 +27,57 @@ const report = { title: 'Finanzen', summary: 'Die Ausgaben übersteigen die Einn
 
 beforeEach(() => { mockProvider = 'openai'; jest.clearAllMocks() })
 
+test('one standard report retains its PDF if the provider also tries to export the chat answer', async () => {
+  const names = ['reports_export', 'content_pdf_export']
+  const catalog = jest.spyOn(mockHost, 'listTools').mockResolvedValue(names.map(name => ({
+    name, description: name, annotations: { readOnlyHint: false }, _meta: { vereino: { safety: 'EXPORT' } }
+  })))
+  const provider = jest.spyOn(mockHost, 'providerToolDefinitions').mockResolvedValue(names.map(name => ({ name, parameters: {} })))
+  try {
+    mockCreate.mockResolvedValueOnce(call('reports_export')).mockResolvedValueOnce(call('content_pdf_export'))
+      .mockResolvedValueOnce({ output_text: 'Gesamtvolumen: 28.387,64 €' })
+    const draft = { kind: 'reportExport', title: 'Controllingbericht 2026', payload: { filePath: '/exports/Controlling.pdf' } }
+    mockCallTool.mockResolvedValueOnce({ agentResult: { ok: true, draft }, mcpResult: {} })
+    const result = await runAiAgent({ prompt: 'Exportiere einen Controllingbericht für das Jahr 2026 als PDF.', context: {} })
+    expect(mockCreate.mock.calls[0][0].tools.map((tool: { name: string }) => tool.name)).toEqual(['reports_export'])
+    expect(mockCallTool.mock.calls.map(([name]) => name)).toEqual(['reports_export'])
+    expect(result.drafts).toEqual([expect.objectContaining(draft)])
+    expect(result.answer).toContain('28.387,64 €')
+  } finally {
+    catalog.mockRestore()
+    provider.mockRestore()
+  }
+})
+
+test('a PDF request enables exports for that turn only, including attempted calls from the provider', async () => {
+  const exports = ['content_pdf_export', 'reports_export', 'reports_export_treasurer', 'reports_export_fiscal']
+  const names = ['master_data_list', ...exports]
+  const catalog = jest.spyOn(mockHost, 'listTools').mockResolvedValue(names.map(name => ({
+    name, description: name, annotations: { readOnlyHint: !exports.includes(name) },
+    _meta: { vereino: { safety: exports.includes(name) ? 'EXPORT' : 'READ_ONLY' } }
+  })))
+  const provider = jest.spyOn(mockHost, 'providerToolDefinitions').mockResolvedValue(names.map(name => ({ name, parameters: {} })))
+  try {
+    mockCreate.mockResolvedValueOnce(call('content_pdf_export')).mockResolvedValueOnce({ output_text: 'PDF erstellt.' })
+    mockCallTool.mockResolvedValueOnce({ agentResult: { ok: true }, mcpResult: {} })
+    const first = await runAiAgent({ prompt: 'Diese Liste bitte als PDF.', context: {} })
+    expect(mockCreate.mock.calls[0][0].tools.map((tool: { name: string }) => tool.name)).toEqual(names)
+
+    const ranking = 'Der häufigste Tag ist Spende (4 Buchungen).'
+    mockCreate.mockResolvedValueOnce(call('content_pdf_export')).mockResolvedValueOnce(call('master_data_list'))
+      .mockResolvedValueOnce({ output_text: ranking })
+    mockCallTool.mockResolvedValueOnce({ agentResult: { ok: true, answerText: ranking }, mcpResult: {} })
+    const second = await runAiAgent({ sessionId: first.sessionId, prompt: 'Welche Tags verwenden wir am häufigsten?', context: {} })
+    expect(mockCreate.mock.calls[2][0].tools.map((tool: { name: string }) => tool.name)).toEqual(['master_data_list'])
+    expect(mockCallTool.mock.calls.map(([name]) => name)).toEqual(['content_pdf_export', 'master_data_list'])
+    expect(second.drafts).toEqual([])
+    expect(second.answer).toBe(ranking)
+  } finally {
+    catalog.mockRestore()
+    provider.mockRestore()
+  }
+})
+
 test.each(['Dashboard', 'AI'])('organization rules reach the central agent from %s', async activeArea => {
   mockCreate.mockResolvedValueOnce({ output_text: 'Antwort nach Vereinsregel.' })
   await runAiAgent({ prompt: 'Wie stehen wir da?', uiContext: { activeArea }, context: { aiRules: [

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { ReactElement } from 'react'
 import { useSidebarFlyoutPosition } from '../hooks/useSidebarFlyoutPosition'
 import ModalHeader from './ModalHeader'
+import { AiWaveBackground } from './layout/AiWaveBackground'
 import InvoiceUploadArea from './InvoiceUploadArea'
 import { useInvoicePaste } from '../hooks/useInvoicePaste'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -39,8 +40,10 @@ export default function InvoiceBatchControl({
   onReview,
   notify,
   paymentAccounts,
+  aiBusy = false,
   variant = 'floating'
 }: {
+  aiBusy?: boolean
   variant?: 'floating' | 'inline' | 'sidebar'
   onNewInvoice: (file: File, guidance?: InvoiceAiGuidance) => void | Promise<void>
   onReview: (id: number) => void
@@ -288,6 +291,7 @@ export default function InvoiceBatchControl({
           title={variant === 'sidebar' ? 'KI-Buchung' : 'Einzelne Rechnung erfassen'}
           aria-expanded={singleOpen}
         >
+          {variant === 'sidebar' && <AiWaveBackground variant="booking" running={aiBusy} />}
           <span className="invoice-split-fab__icon" aria-hidden="true">
             <IconPlus className="invoice-split-fab__plus" size={18} stroke={1.5} />
             {variant === 'sidebar' && <IconSparkles className="invoice-split-fab__ai-mark" size={11} stroke={1.8} />}
@@ -309,8 +313,9 @@ export default function InvoiceBatchControl({
           title="Mehrere PDF-Rechnungen vorbereiten"
           aria-expanded={open}
         >
+          {variant === 'sidebar' && <AiWaveBackground variant="batch" running={aiBusy} />}
           {variant !== 'inline' && <IconFiles size={20} stroke={1.8} aria-hidden="true" />}
-          {variant !== 'floating' && <span>{variant === 'inline' ? '+ Batch' : 'Batch-KI'}</span>}
+          {variant !== 'floating' && <span className={variant === 'sidebar' ? 'sidebar-batch-label' : undefined}>{variant === 'inline' ? '+ Batch' : 'Batch-KI'}</span>}
           {rows.length > 0 && <span className="invoice-split-fab__badge">{rows.length}</span>}
         </button>
       </div>

@@ -277,26 +277,6 @@ export function prepareAiAgentDraft({ draft, userPrompt, pushMessage, ...setters
     reviewMessage(typed.title, typed.body(changes.length))
     return
   }
-  if (draft.kind === 'reportExport') {
-    if (!payload?.filePath) return
-    const isContentPdf = payload?.type === 'CONTENT'
-    pushMessage({
-      role: 'assistant',
-      title: isContentPdf ? 'PDF erstellt' : 'Report exportiert',
-      body: [
-        `${draft.title} wurde erstellt.`,
-        !isContentPdf && payload.rowCount != null
-          ? `${payload.rowCount} Buchung(en) im Export.`
-          : null,
-        payload.filePath
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      meta: 'Agent-Export',
-      filePath: payload.filePath
-    })
-    return
-  }
   reviewMessage(
     'Agent-Draft vorbereitet',
     `Der Agent hat einen ${draft.kind}-Draft vorbereitet: ${draft.title}. Für diese Draft-Art fehlt noch eine spezialisierte Review-Karte.`

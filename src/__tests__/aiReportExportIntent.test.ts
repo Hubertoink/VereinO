@@ -9,7 +9,12 @@ describe('report export requires a current file request', () => {
     'Und die Kennzahlen für August?',
     'Zeige mir den Bericht für einen anderen Zeitraum.',
     'Erstelle die Übersicht ohne PDF.',
-    'Bitte keine Datei exportieren, nur im Chat anzeigen.'
+    'Bitte keine Datei exportieren, nur im Chat anzeigen.',
+    'Welche Tags und Kategorien verwenden wir am häufigsten?',
+    'Welche Tags standen in der letzten PDF?',
+    'Die vorige Liste wurde als PDF erstellt. Welche Kategorien sind am häufigsten?',
+    'Wie kann ich diese Liste als PDF speichern?',
+    'Warum wurde meine Antwort als PDF gespeichert?'
   ])('keeps a chat/read request free of exports: %s', (prompt) => {
     expect(wantsReportExport(prompt)).toBe(false)
   })
@@ -19,7 +24,12 @@ describe('report export requires a current file request', () => {
     'Exportiere die Buchungen als CSV.',
     'Erstelle einen Controllingbericht als PDF.',
     'Speichere den Bericht als PDF.',
-    'Bitte als PDF speichern.'
+    'Bitte als PDF speichern.',
+    'PDF bitte',
+    'Kann ich die Übersicht als PDF bekommen?',
+    'Erstelle mir eine PDF mit unseren Tags und Kategorien.',
+    'Kannst du mir eine PDF mit den häufigsten Tags erstellen?',
+    'Exportiere die Tags.'
   ])('preserves explicit exports: %s', (prompt) => {
     expect(wantsReportExport(prompt)).toBe(true)
   })

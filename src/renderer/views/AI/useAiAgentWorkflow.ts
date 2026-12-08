@@ -1,25 +1,10 @@
 import { normalizeLookup } from '../../../../shared/textLookup'
+import { wantsReportExport } from '../../../../shared/aiExportIntent'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TAiAgentRunOutput } from '../../../../electron/main/ipc/schemas'
-import type { ReportAnswer } from '../../../../shared/aiReporting'
+import { uniqueExportPaths, type AiMessage } from './aiChat'
 
-type AgentMessage = {
-  role: 'assistant'
-  title?: string
-  body: string
-  meta?: string
-  reports?: ReportAnswer[]
-  reportQuestion?: string
-  bookingDraft?: {
-    agentDraftId?: string
-    title?: string
-    qa: Record<string, unknown>
-    files?: unknown[]
-    status?: 'OPEN' | 'SAVED'
-    voucherId?: number | null
-    voucherNo?: string | null
-  }
-}
+type AgentMessage = Omit<AiMessage, 'id'> & { role: 'assistant' }
 
 type UseAiAgentWorkflowInput = {
   initialSessionId?: string | null
@@ -108,18 +93,17 @@ export function useAiAgentWorkflow(input: UseAiAgentWorkflowInput) {
     const normalized = normalizeLookup(userPrompt)
     const wantsRebook = /(storn|korrekt|falsch|statt).*(buchung|beleg|in|out)|(?:in|out).*(statt|sollte|muss).*(in|out)|neu buchen|neu anlegen/.test(normalized)
     const wantsWrite = /(leg|erstell|erstelle|aender|ander|aktualisier|setze|setz|ordne|zuord|buche|buchen|verbuch|uebernehm|ubernehm|speicher|loesch|losch|markier|verknuepf|verknupf|importier|storn|korrekt|korrigier|eintrag|eintragen|trag ein|hinterleg|hinterlegen|fueg|fug|füge|hinzufueg|hinzufug|hinzufügen|ergänz|ergaenz)/.test(normalized)
-    const wantsReportExport = /(export|exportier|speicher|erstelle|erzeuge|download).*(report|bericht|controlling|journal|auswertung|finanz|kassier|jahresabschluss|pdf|csv|xlsx|excel)|(report|bericht|controlling|journal|auswertung|finanz|kassier|jahresabschluss).*(export|pdf|csv|xlsx|excel|datei)/.test(normalized)
-    const wantsContentPdfExport = /\bpdf\b|als datei|datei geben|speicher/.test(normalized) && /(diese|diesen|dieses|tabelle|antwort|liste|inhalt|oben|vorherig|vorige|chat)/.test(normalized)
+    const exportRequested = wantsReportExport(userPrompt)
     const wantsExploration = /(zeig|zeige|liste|list|such|find|pruef|pruf|analysier|auswert|welche|welcher|welches|wie viele|status|offen|faellig|fallig|report|bericht|saldo|kontostand|uebersicht|ubersicht|warum|was|wer)/.test(normalized)
     const wantsVereinoData = /(geschaftspartner|lieferant|kunde|kunden|handler|zahlungsempfanger|zahlungspflichtiger|buchung|buchungen|dauerbuchung|dauerbuchungen|abo|abos|beleg|belege|journal|budget|tag|tags|zweck|zweckbindung|konto|zahlungskonto|bank|mitglied|mitglieder|beitrag|beitraege|rechnung|rechnungen|rechnungsnummer|forderung|forderungen|verbindlichkeit|verbindlichkeiten|offener posten|offene posten|zahlung|zahlungen|sphaere|sphare|out|in|report|bericht|controlling|auswertung|pdf|csv|xlsx|excel)/.test(normalized)
-    const wantsSpecificAgentTask = (wantsWrite || wantsReportExport) && wantsVereinoData && /(geschaftspartner|lieferant|kunde|kunden|handler|zahlungsempfanger|zahlungspflichtiger|mitglied|mitglieder|budget|budgets|zweck|zweckbindung|tag|tags|buchung|buchungen|dauerbuchung|dauerbuchungen|abo|abos|bank|bankimport|zahlungskonto|konto|beitrag|beitraege|rechnung|rechnungen|rechnungsnummer|forderung|forderungen|verbindlichkeit|verbindlichkeiten|offener posten|offene posten|sphaere|sphare|report|bericht|controlling|journal|auswertung|pdf|csv|xlsx|excel)/.test(normalized)
+    const wantsSpecificAgentTask = exportRequested || wantsWrite && wantsVereinoData && /(geschaftspartner|lieferant|kunde|kunden|handler|zahlungsempfanger|zahlungspflichtiger|mitglied|mitglieder|budget|budgets|zweck|zweckbindung|tag|tags|buchung|buchungen|dauerbuchung|dauerbuchungen|abo|abos|bank|bankimport|zahlungskonto|konto|beitrag|beitraege|rechnung|rechnungen|rechnungsnummer|forderung|forderungen|verbindlichkeit|verbindlichkeiten|offener posten|offene posten|sphaere|sphare|report|bericht|controlling|journal|auswertung|pdf|csv|xlsx|excel)/.test(normalized)
     const hasOpenReview = input.hasOpenReviewWorkflow()
     // Let the model discover capabilities from the tool catalog for ordinary text requests.
     // Existing review/file workflows retain their specialized routing below.
     if (!hasOpenReview) return normalized.length > 0
     const wantsOpenReviewFollowup = hasOpenReview && !!agentSessionId && (wantsWrite || wantsVereinoData || (normalized.length > 0 && normalized.length <= 80))
     if (hasOpenReview && !wantsRebook && !wantsSpecificAgentTask && !wantsOpenReviewFollowup) return false
-    return wantsReportExport || wantsContentPdfExport || wantsExploration || (wantsWrite && wantsVereinoData) || (!!agentSessionId && wantsVereinoData) || wantsOpenReviewFollowup
+    return exportRequested || wantsExploration || (wantsWrite && wantsVereinoData) || (!!agentSessionId && wantsVereinoData) || wantsOpenReviewFollowup
   }
 
   const openAgentDrafts = (drafts: TAiAgentRunOutput['drafts'], userPrompt: string) => {
@@ -156,11 +140,14 @@ export function useAiAgentWorkflow(input: UseAiAgentWorkflowInput) {
     setAgentSessionId(result.sessionId)
     input.onTrace(result.trace || [])
     const drafts = mergeAgentDrafts(result.drafts)
-    if (!drafts.length || result.reports?.length) {
+    const exports = drafts.filter(draft => draft.kind === 'reportExport')
+    const filePaths = uniqueExportPaths(exports.map(draft => draft.payload?.filePath).filter((path): path is string => typeof path === 'string' && !!path.trim()))
+    if (result.answer.trim() || result.reports?.length || filePaths.length) {
       input.pushMessage({
         role: 'assistant',
         title: result.title || 'VereinO Agent',
-        body: result.answer,
+        body: result.answer || (filePaths.length ? 'Export abgeschlossen.' : ''),
+        filePaths,
         reports: result.reports,
         reportQuestion: userPrompt,
         meta: [
@@ -169,7 +156,7 @@ export function useAiAgentWorkflow(input: UseAiAgentWorkflowInput) {
         ].filter(Boolean).join(' · ')
       })
     }
-    openAgentDrafts(drafts, userPrompt)
+    openAgentDrafts(drafts.filter(draft => draft.kind !== 'reportExport'), userPrompt)
   }
 
   const runAgentRuntime = async (userPrompt: string) => {

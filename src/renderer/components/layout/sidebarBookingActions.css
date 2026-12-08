@@ -38,9 +38,11 @@
 }
 
 .sidebar-booking-actions .invoice-split-fab button {
+  isolation: isolate;
+  corner-shape: squircle;
   border: 1px solid color-mix(in oklab, var(--accent) 32%, var(--border));
   background: color-mix(in oklab, var(--accent) 12%, var(--surface));
-  color: var(--text);
+  color: #fff;
   transition: background 160ms ease;
 }
 
@@ -52,13 +54,16 @@
 
 .sidebar-booking-actions button:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
 .sidebar-booking-actions svg { flex-shrink: 0; }
-.sidebar-booking-actions .invoice-split-fab svg { color: var(--accent); }
+.sidebar-booking-actions .ai-nav-art::after {
+  background: linear-gradient(0deg, #121826aa, #12182691 65%, #12182666);
+}
 .sidebar-booking-actions .invoice-split-fab__label { max-width: none; opacity: 1; }
 .sidebar-booking-actions .invoice-split-fab__badge { right: -2px; top: -5px; color: var(--btn-primary-fg, #0b0e14); }
 
 .side-nav--collapsed .sidebar-booking-actions { gap: 4px; }
 .side-nav--collapsed .sidebar-booking-actions .invoice-split-fab { grid-template-columns: 1fr; gap: 4px; }
-.side-nav--collapsed .sidebar-booking-actions button > span:not(.invoice-split-fab__badge):not(.invoice-split-fab__icon) { display: none; }
+.side-nav--collapsed .sidebar-booking-new > span,
+.side-nav--collapsed .sidebar-booking-actions :is(.invoice-split-fab__label, .sidebar-batch-label) { display: none; }
 
 .invoice-batch-flyout--sidebar { z-index: 6100; }
 

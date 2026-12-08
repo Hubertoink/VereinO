@@ -50,6 +50,7 @@ import type {
 
 export interface AiApi {
   ai: {
+    onActivityChanged: (callback: (running: boolean) => void) => () => void
     settings: {
       get: (provider?: TAiSettingsGetOutput['provider']) => Promise<TAiSettingsGetOutput>
       set: (payload: TAiSettingsSetInput) => Promise<TAiSettingsSetOutput>

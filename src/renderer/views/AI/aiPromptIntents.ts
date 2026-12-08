@@ -62,21 +62,7 @@ export function isVereinRelevantPrompt(prompt: string) {
 
 export { wantsBankImportReview } from './aiText'
 
-export function wantsReportExport(prompt: string) {
-  const normalized = normalizeLookup(prompt)
-  // A report/table in the chat is a read request. Only the current message
-  // may authorize a file; a planner decision or previous export is insufficient.
-  if (/\b(kein|keine|keinen|keinem|keiner|ohne)\b.*\b(pdf|datei|export|download)\b|\b(nicht exportieren|nicht speichern|nur im chat)\b/.test(normalized)) {
-    return false
-  }
-  const reportSubject = /\b(bericht|berichte|report|reports|controlling|controllingbericht|journal|auswertung|buchungen|finanzbericht|kassierbericht|jahresabschluss|budgets)\b/.test(normalized)
-  const exportAction = /\b(export|exportiere|exportieren|exportier|exportiert|download|herunterladen|herunterlade)\b/.test(normalized)
-  const fileFormat = /\b(pdf|csv|xlsx|excel|datei)\b/.test(normalized)
-  const fileRequest = /\b(als|export|exportiere|exportieren|erstelle|erstellen|erzeuge|erzeugen|speichere|speichern|download|herunterladen)\b/.test(normalized)
-  return (
-    (exportAction && reportSubject) || (fileFormat && fileRequest)
-  )
-}
+export { wantsReportExport } from '../../../../shared/aiExportIntent'
 
 export function wantsTagRead(prompt: string) {
   const normalized = normalizeLookup(prompt)

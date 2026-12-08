@@ -1,5 +1,6 @@
 import React from 'react'
 import { navItems } from '../../utils/navItems'
+import { AiNavButtonFace } from './AiNavButtonFace'
 import { getNavIcon } from '../../utils/navIcons'
 import type { NavItem, NavKey } from '../../utils/navItems'
 import { useNavigationMenu, type NavigationMenuProps } from './useNavigationMenu'
@@ -51,9 +52,9 @@ export function TopNav({ activePage, onNavigate, navIconColorMode, openBankImpor
               aria-label={isAiRunning ? `${item.label}: Anfrage läuft` : item.label}
               data-tooltip={item.label}
             >
-              <span className={`icon-wrapper ${colorClass}`.trim()}>
-                {getNavIcon(item.key)}
-              </span>
+              {item.key === 'KI' ? <AiNavButtonFace running={isAiRunning} compact /> : (
+                <span className={`icon-wrapper ${colorClass}`.trim()}>{getNavIcon(item.key)}</span>
+              )}
               {showBadge && (
                 <span className="nav-badge" aria-label={`${badgeCount} offen`}>{badgeText}</span>
               )}

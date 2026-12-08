@@ -10,6 +10,9 @@ test.beforeAll(async () => {
     import { createRoot } from 'react-dom/client'
     import DashboardAssistant from './src/renderer/views/DashboardPlus/DashboardAssistant'
     import { AiMessageList } from './src/renderer/views/AI/AiMessageList'
+    import { useAiAgentWorkflow } from './src/renderer/views/AI/useAiAgentWorkflow'
+    import { useAiMessages } from './src/renderer/views/AI/useAiMessages'
+    import { restoreExportMessages } from './src/renderer/views/AI/aiChat'
     import { takeAgentReview } from './src/renderer/utils/aiAgentHandoff'
     window.addEventListener('ai:continue-agent', () => { window.reviewHandoff = takeAgentReview('test') })
     import { buildReportFinance } from './shared/aiReporting'
@@ -30,6 +33,15 @@ test.beforeAll(async () => {
       } } }
     }
     const root = createRoot(document.getElementById('root'))
+    function ExportChat({ saved }) {
+      const { messages, pushMessage } = useAiMessages(restoreExportMessages(saved))
+      const { acceptAgentResult } = useAiAgentWorkflow({ pushMessage, formatUsage: () => '', onTrace: () => {},
+        prepareAgentDraft: () => { throw Error('Export was forwarded to review') } })
+      window.deliverExport = paths => acceptAgentResult({ answer: 'Gesamtvolumen: 28.387,64 €', toolCalls: [], sessionId: 'test',
+        drafts: paths.map(filePath => ({ kind: 'reportExport', title: 'Controllingbericht', payload: { filePath } })) }, 'Bericht als PDF')
+      return <AiMessageList messages={messages} onShowFile={path => window.shownFile = path} />
+    }
+    window.openExportChat = (saved = []) => root.render(<ExportChat key={saved.length} saved={saved} />)
     window.addEventListener('apply-voucher-jump', event => window.sources.push(event.detail))
     window.renderAgentReport = () => root.render(<AiMessageList messages={[{ id: 'report', role: 'assistant', body: window.lastReport.summary + (window.extraText || ''), reports: [window.lastReport], reportQuestion: 'Wie hat sich unser Saldo entwickelt?' }]} onReportFollowUp={(question, scope) => window.requests.push({ question, ...scope })} onOpenVoucher={() => {}} onOpenJob={() => {}} onOpenBookingDraftFromJob={() => {}} onOpenMessageDraft={() => {}} onShowFile={() => {}} />)
     root.render(<div className="dashboard-plus"><DashboardAssistant from="2025-12-01" to="2026-11-07" onSetup={() => {}} onSource={source => window.sources.push(source)} /></div>)
@@ -49,6 +61,39 @@ const ask = async (page: import('@playwright/test').Page) => {
   await page.getByRole('button', { name: 'Frage senden' }).click()
   await expect(page.getByRole('heading', { name: 'So hat sich euer Saldo entwickelt' })).toBeVisible()
 }
+
+test('one report shows one compact PDF action per path and keeps distinct files accessible', async ({ page }) => {
+  const file = 'C:/Exports/Controlling.pdf'
+  const duplicate = 'c:\\exports\\CONTROLLING.PDF'
+  await page.evaluate(() => (window as any).openExportChat())
+  await page.waitForFunction(() => !!(window as any).deliverExport)
+  await page.evaluate(paths => (window as any).deliverExport(paths), [file, duplicate])
+  const card = page.locator('.ai-message')
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('28.387,64 €')
+  const button = card.getByRole('button')
+  await expect(button).toHaveCount(1)
+  await expect(button.locator('svg')).toHaveCSS('color', 'rgb(232, 90, 85)')
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const box = (await button.boundingBox())!
+    const parent = (await card.boundingBox())!
+    expect(box.width).toBeLessThan(parent.width - 30)
+    expect(parent.x + parent.width - box.x - box.width).toBeLessThan(16)
+    expect(parent.y + parent.height - box.y - box.height).toBeLessThan(16)
+  }
+  await button.click()
+  expect(await page.evaluate(() => (window as any).shownFile)).toBe(file)
+
+  await page.evaluate(paths => (window as any).openExportChat([
+    { role: 'assistant', id: 'report', body: 'Zusammenfassung', meta: '3 Tool-Aufruf(e)' },
+    ...paths.map((filePath, i) => ({ role: 'assistant', id: String(i), meta: 'Agent-Export', body: filePath, filePath }))
+  ]), [file, duplicate, 'D:/Archiv/Controlling.pdf'])
+  await expect(card).toHaveCount(1)
+  await expect(card.getByRole('button')).toHaveCount(2)
+  await card.getByTitle('D:/Archiv/Controlling.pdf').click()
+  expect(await page.evaluate(() => (window as any).shownFile)).toBe('D:/Archiv/Controlling.pdf')
+})
 
 test('calculated metrics, chart points and source actions refer to the same scoped data', async ({ page }) => {
   await ask(page)

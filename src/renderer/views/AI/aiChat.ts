@@ -17,6 +17,7 @@ export type AiMessage = {
   jobId?: number
   reviewable?: boolean
   filePath?: string
+  filePaths?: string[]
   reports?: ReportAnswer[]
   reportQuestion?: string
   donationReceipt?: DonationReceiptDraft
@@ -29,6 +30,33 @@ export type AiMessage = {
     voucherId?: number | null
     voucherNo?: string | null
   }
+}
+
+export function uniqueExportPaths(paths: string[]): string[] {
+  const seen = new Set<string>()
+  return paths.filter(path => {
+    const key = /^(?:[a-z]:[\\/]|\\\\|\/\/)/i.test(path) ? path.replace(/\\/g, '/').toLowerCase() : path
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/** Older sessions stored each exported file as a message following the agent answer. */
+export function restoreExportMessages(messages: AiMessage[]): AiMessage[] {
+  const restored: AiMessage[] = []
+  for (const message of messages) {
+    const answer = restored.at(-1)
+    if (message.role === 'assistant' && message.meta === 'Agent-Export' && message.filePath &&
+        answer?.role === 'assistant' && (answer.reports?.length || answer.meta?.includes('Tool-Aufruf') || answer.meta === 'Agent-Export')) {
+      restored[restored.length - 1] = {
+        ...answer, filePaths: uniqueExportPaths([...(answer.filePaths || []), ...(answer.filePath ? [answer.filePath] : []), message.filePath])
+      }
+    } else {
+      restored.push(message)
+    }
+  }
+  return restored
 }
 
 function storageKey(organizationId: string) {

@@ -3,6 +3,7 @@ import { AI_MASTER_DATA_SETTING, aiMasterDataInstruction, normalizeMasterDataPer
 import type { BankAiAnalysisProgress } from '../../../shared/bankAiReviewProgress'
 import { session } from 'electron'
 import { visibleAiText } from '../../../shared/aiVisibleText'
+import { withAiActivity } from './aiActivity'
 import OpenAI from 'openai'
 import Anthropic from '@anthropic-ai/sdk'
 import { selectAiProtocol, type AiInputPart, type AiRequest, type AiResponse } from './aiProviderProtocol'
@@ -462,11 +463,11 @@ function parseMittwaldJson(text: string) {
  * The Responses API is kept for providers that support OpenAI structured output natively.
  */
 export function createAiResponse(request: AiRequest, settings = getAiSettings()): Promise<AiResponse> {
-  return selectAiProtocol<Promise<AiResponse>>(settings.provider, {
+  return withAiActivity(() => selectAiProtocol<Promise<AiResponse>>(settings.provider, {
     messages: () => createClaudeConversation(settings)(request),
     responses: () => createClient(settings).responses.create(request as OpenAI.Responses.ResponseCreateParamsNonStreaming),
     chat: () => createMittwaldResponse(request, createClient(settings))
-  })
+  }))
 }
 
 async function createMittwaldResponse(request: AiRequest, client: OpenAI): Promise<AiResponse> {

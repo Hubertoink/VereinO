@@ -1,4 +1,5 @@
 import { AiMarkdown, type AiVoucherMention } from './AiMarkdown'
+import { IconFileTypePdf, IconFolderOpen } from '@tabler/icons-react'
 import type { AiMessage } from './aiChat'
 import type { ReportScope } from '../../../../shared/aiReporting'
 import ReportAnswerCard from '../../components/ai/ReportAnswerCard'
@@ -36,6 +37,7 @@ export function AiMessageList({
       {messages.map((message) => {
         const body = message.role === 'assistant' ? visibleAiText(message.displayBody ?? message.body) : message.body
         const supplement = reportSupplement(body, message.reports)
+        const files = message.filePaths ?? (message.filePath ? [message.filePath] : [])
         return <article key={message.id} className={`ai-message ai-message--${message.role}${message.reports?.length ? ' ai-message--report' : ''} ${message.role === 'assistant' && message.isStreaming ? 'is-streaming' : ''}`}>
           <div className="ai-message-head"><strong>{message.title || (message.role === 'user' ? 'Du' : 'VereinO KI')}</strong>{message.meta && <span>{message.meta}</span>}</div>
           {message.reports?.length ? message.reports.map((report, index) => <ReportAnswerCard key={index} answer={report}
@@ -54,7 +56,16 @@ export function AiMessageList({
             {message.bookingDraft.status === 'SAVED' ? message.bookingDraft.voucherNo ? `Erstellt · ${message.bookingDraft.voucherNo}` : 'Erstellt' : 'Buchungsentwurf öffnen'}
           </button>}
           {message.donationReceipt && <button className="btn" type="button" onClick={() => onOpenDonationReceipt(message.donationReceipt!)}>Spendenbescheinigung prüfen</button>}
-          {message.filePath && <button className="btn" type="button" onClick={() => onShowFile(message.filePath!)}>Im Ordner anzeigen</button>}
+          {files.length > 0 && <div className="ai-export-files">
+            {files.map(path => {
+              const filename = path.split(/[\\/]/).pop() || path
+              return <button key={path} className="btn btn-with-icon" type="button" title={path}
+                aria-label={`${files.length > 1 ? path : filename} im Ordner anzeigen`} onClick={() => onShowFile(path)}>
+                {/\.pdf$/i.test(path) ? <IconFileTypePdf className="ai-export-pdf-icon" size={18} aria-hidden="true" /> : <IconFolderOpen size={18} aria-hidden="true" />}
+                <span>{files.length === 1 ? 'Im Ordner anzeigen' : filename}</span>
+              </button>
+            })}
+          </div>}
         </article>
       })}
     </div>

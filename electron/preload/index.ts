@@ -161,6 +161,21 @@ const rendererApi = {
   },
   ping: () => 'pong',
   ai: {
+    onActivityChanged: (callback: (running: boolean) => void) => {
+      let acceptInitial = true
+      const onChange = (_event: IpcRendererEvent, running: boolean) => {
+        acceptInitial = false
+        callback(running)
+      }
+      ipcRenderer.on('ai:activity-changed', onChange)
+      void invokeRaw<boolean>('ai.activity.get').then(running => {
+        if (acceptInitial) callback(running)
+      }).catch(() => {})
+      return () => {
+        acceptInitial = false
+        ipcRenderer.removeListener('ai:activity-changed', onChange)
+      }
+    },
     settings: {
       get: (provider) => invoke('ai.settings.get', provider),
       set: (payload) => cleanInvoke('ai.settings.set', payload),

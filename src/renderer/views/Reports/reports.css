@@ -66,6 +66,9 @@
 .reports-plus .report-swatch-balance { background: var(--dp-mint); }
 .report-chart-scroll { position: relative; width: 100%; overflow-x: auto; scrollbar-width: thin; padding-bottom: 8px; }
 .report-chart-scroll > svg { display: block; }
+.report-chart-month-guide { stroke: var(--text-dim); stroke-opacity: .3; stroke-dasharray: 2 4; }
+.report-chart-value-guide { stroke: var(--text-dim); stroke-opacity: .5; stroke-dasharray: 4 4; }
+.report-chart-zero { stroke: var(--text-dim); stroke-opacity: .65; }
 .report-chart-scroll svg text { fill: var(--text-dim); font-variant-numeric: tabular-nums; }
 .report-chart-tooltip { position: absolute; top: 6px; z-index: 10; width: 240px; max-width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text); pointer-events: none; box-shadow: var(--shadow-1); font-size: var(--type-caption); }
 .report-chart-tooltip > strong { display: block; margin-bottom: 10px; }
