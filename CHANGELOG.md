@@ -7,7 +7,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
-## [6.2.0] - 2026-12-09
+## [6.2.1] - 2026-12-09
 
 ### Geändert
 
@@ -15,6 +15,10 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Im Rechtsklick-Menü der Navigation lassen sich Module durch Ziehen oder mit den Pfeilen neu anordnen. Die Reihenfolge gilt für Seitenleiste und oberes Menü der jeweiligen Organisation.
 - In beiden Buchungsansichten fasst eine einklappbare Übersicht die Anfangsbestände der Konten zusammen. Aufgeklappt zeigt sie pro Konto den Stichtag, den Betrag und die zugeordneten Budgets und Zweckbindungen. Teilbeträge lassen sich dort nachträglich zuordnen. Sie fließen in die verfügbaren Mittel ein und werden getrennt von Einnahmen und Ausgaben ausgewiesen.
 - Bei der Buchungserfassung gliedern Tausenderpunkte die Beträge schon während der Eingabe. In der klassischen Ansicht behält die Leiste beim Öffnen eines Buchungstabs ihre Höhe.
+
+### Behoben
+
+- In Buchungen Plus aktualisiert sich die Anfangsbestandsübersicht zusammen mit den gefilterten Buchungen. Dadurch bleibt die Liste beim Laden an ihrer Position.
 
 ## [6.1.3] - 2026-12-08
 

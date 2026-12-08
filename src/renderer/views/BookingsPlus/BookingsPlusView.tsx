@@ -110,7 +110,7 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
         return () => { active = false; unsubscribe() }
     }, [])
     const [total, setTotal] = useState(0)
-    const [summary, setSummary] = useState<{ byType: Array<{ key: string; gross: number }>; accounts?: { accountId: number | null; key: string; bookingNet?: number; color?: string | null }[]; cutoff?: string; accountId?: number } | null>(null)
+    const [summary, setSummary] = useState<{ openingFilters?: React.ComponentProps<typeof OpeningBalanceRows>['filters']; byType: Array<{ key: string; gross: number }>; accounts?: { accountId: number | null; key: string; bookingNet?: number; color?: string | null }[]; cutoff?: string; accountId?: number } | null>(null)
     const [position, setPosition] = useState<{ cutoff: string; movementsFrom?: string; balances: CashBalance } | null>(null)
     const [selected, setSelected] = useState<BookingPlusRow | null>(null)
     const [loading, setLoading] = useState(true)
@@ -236,6 +236,7 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
             // A pair contains at most two rows, so its totals can use the exact
             // filtered result without requesting an unfiltered report summary.
             setSummary({
+                openingFilters: !stornoPairIds && !payload.type && !payload.sphere && !payload.primaryClassificationValueId && !payload.tag ? payload : undefined,
                 byType: totals?.byType ?? ['IN', 'OUT'].map(key => ({ key, gross: result.rows.filter(row => row.type === key).reduce((sum, row) => sum + row.grossAmount, 0) })),
                 accounts: totals?.byPaymentAccount?.filter(a => !payload.paymentAccountId || a.accountId === payload.paymentAccountId || a.bookingNet),
                 cutoff: balanceCutoff, accountId: payload.paymentAccountId
@@ -518,8 +519,8 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
                 const color = activeFilterColors[key]
                 return <button type="button" key={key} style={color ? { background: color, borderColor: color, color: getContrastTextColor(color) } : undefined} aria-label={`${activeFilterLabels[key] || filters[key]}: Filter entfernen`} onClick={() => update(key, '')}>{key === 'account' && activePaymentAccount && paymentFilterIcon(activePaymentAccount, true)}{activeFilterLabels[key] || filters[key]} <span aria-hidden="true">×</span></button>
             })}</div>
-            {!stornoPairIds && !invalidRange && !payload.type && !payload.sphere && !payload.primaryClassificationValueId && !payload.tag &&
-                        <OpeningBalanceRows accounts={paymentAccounts} filters={payload} assignmentName={row => row.kind === 'budget' ? budgets.find(b => b.id === row.id)?.label : earmarks.find(e => e.id === row.id)?.name} />}
+            {!invalidRange && !error && summary?.openingFilters &&
+                        <OpeningBalanceRows accounts={paymentAccounts} filters={summary.openingFilters} assignmentName={row => row.kind === 'budget' ? budgets.find(b => b.id === row.id)?.label : earmarks.find(e => e.id === row.id)?.name} />}
             <div className="bp-main-columns">
                 <section className="bp-panel bp-list" aria-label="Buchungsliste" aria-busy={loading}>
                     {similarTo && <section className="bp-similar"><div className="bp-section-heading"><h3>Ähnliche Buchungen</h3><button className="btn ghost" aria-label="Ähnliche Buchungen schließen" onClick={() => setSimilarTo(null)}><IconX size={16} /></button></div><p className="bp-dim">Bis zu 5 Treffer · gleiche Art · Suche nach „{similarQuery(similarTo)}“ · alle Zeiträume</p>{similarLoading ? <p role="status">Suche läuft …</p> : similarError ? <p role="alert">{similarError}</p> : !similarRows.length ? <p>Keine ähnlichen Buchungen gefunden.</p> : similarRows.map(row => <button className="btn" key={row.id} onClick={() => selectRow(row)}><span>{row.description || row.voucherNo}<small>{prettyDate(row.date)}</small></span><strong>{signedMoney.format(signedAmount(row))}</strong></button>)}</section>}
