@@ -33,6 +33,7 @@ beforeEach(() => {
     CREATE TABLE classification_values (id INTEGER PRIMARY KEY, scheme_id INTEGER, stable_key TEXT, name TEXT, color TEXT, icon TEXT, description TEXT, sort_order INTEGER, is_system INTEGER, is_active INTEGER);
     INSERT INTO classification_values VALUES (10, 2, 'IDEELL', 'Ideell', NULL, NULL, NULL, 1, 1, 1);
     INSERT INTO classification_values VALUES (12, 2, 'WGB', 'Wirtschaftlich', NULL, NULL, NULL, 2, 1, 1), (13, 2, 'ZWECK', 'Zweckbetrieb', NULL, NULL, NULL, 3, 1, 1), (14, 2, 'VERMOEGEN', 'Vermögen', NULL, NULL, NULL, 4, 1, 1);
+    CREATE TABLE opening_allocations (account_id INTEGER, budget_id INTEGER, earmark_id INTEGER, amount_cents INTEGER);
     CREATE TABLE payment_account_openings (account_id INTEGER PRIMARY KEY, effective_date TEXT, amount_cents INTEGER);
     CREATE TABLE payment_accounts (id INTEGER PRIMARY KEY, name TEXT, kind TEXT, iban TEXT, color TEXT, sort_order INTEGER, is_active INTEGER);
     CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT UNIQUE, color TEXT);

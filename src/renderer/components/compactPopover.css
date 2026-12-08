@@ -5,7 +5,16 @@
 .compact-popover__hint { margin: 8px 0 0; font-size: var(--type-caption); line-height: 1.5; color: var(--text-dim); }
 .navigation-module, .compact-popover-choice { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 4px; cursor: pointer; }
 .navigation-module:hover, .compact-popover-choice:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.navigation-module > span:nth-child(2), .compact-popover-choice > span { flex: 1; }
+.navigation-module-menu { width: 310px; }
+.navigation-module { gap: 8px; padding-block: 4px; }
+.navigation-module[draggable=true] { cursor: grab; }
+.navigation-module > label { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; cursor: inherit; }
+.navigation-module > label > span:nth-child(2), .compact-popover-choice > span { flex: 1; }
+.navigation-module-moves { display: flex; gap: 1px; }
+.navigation-module-moves .btn { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; }
+.navigation-module-moves .btn svg { width: 14px; height: 14px; }
+.navigation-module[data-drop-edge=top] { box-shadow: inset 0 2px var(--accent); }
+.navigation-module[data-drop-edge=bottom] { box-shadow: inset 0 -2px var(--accent); }
 .navigation-module .icon-wrapper { display: flex; }
 .navigation-module svg { width: 18px; height: 18px; }
 .navigation-module input, .compact-popover-choice input { margin: 0; accent-color: var(--accent); }

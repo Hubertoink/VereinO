@@ -1,5 +1,5 @@
 import { assignmentMonthly, signedAllocationAmountSql } from './assignmentMonthly'
-import { listAccountOpenings } from './accountOpenings'
+import { assignedOpening, listAccountOpenings } from './accountOpenings'
 import { voucherAuditState } from './voucherAuditState'
 import { refreshMembershipVoucher, refreshNextDue } from './membershipLedger'
 import Database from 'better-sqlite3'
@@ -199,7 +199,7 @@ function warnOverdrawnEarmarks(id: number, type: string, gross: number, date: st
         if (type === 'INTERNAL' && entry.amount >= 0) continue
         const budget = d.prepare('SELECT budget FROM earmarks WHERE id=?').get(entry.earmarkId) as { budget: number | null }
         const monthly = assignmentMonthly('earmark', entry.earmarkId, { to: date })
-        const available = monthly.reduce((balance, row) => balance + row.inflow - row.spent, Number(budget.budget || 0))
+        const available = monthly.reduce((balance, row) => balance + row.inflow - row.spent, Number(budget.budget || 0) + assignedOpening('earmark', entry.earmarkId, date))
         if (round2(available) < 0) {
             warnings.push('Zweckbindung würde den verfügbaren Rahmen unterschreiten.')
             return
@@ -1678,8 +1678,8 @@ export function cashBalance(params: { includeOpenings?: boolean; movementsFrom?:
         if (existing) existing.balance += amount
         else accountBalances.set(accountId, { id: accountId, name: `Konto #${accountId}`, kind: 'OTHER', color: null, balance: amount, sortOrder: 9999, isActive: 1 })
     }
-    if (params.includeOpenings !== false && !params.sphere && budgetId == null) {
-        for (const opening of listAccountOpenings(to, from)) {
+    if (params.includeOpenings !== false && !params.sphere) {
+        for (const opening of listAccountOpenings(to, from, budgetId)) {
             if (normalizedPaymentAccountId && normalizedPaymentAccountId !== opening.accountId) continue
             const account = accountBalances.get(opening.accountId)
             if (!account) continue

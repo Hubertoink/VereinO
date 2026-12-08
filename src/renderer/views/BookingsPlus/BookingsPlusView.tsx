@@ -3,7 +3,7 @@ import { useWorkYear } from '../../context/WorkYearContext'
 import { workYearRange } from '../../utils/workYear'
 import YearRangeSelect from '../../components/common/YearRangeSelect'
 import { accountPositionAt, type CashBalance } from '../../utils/accountBalance'
-import { openingLabel } from '../../utils/accountOpening'
+import OpeningBalanceRows from '../../components/booking/OpeningBalanceRows'
 import CategoryIcon from '../../components/common/CategoryIcon'
 import ResponsiveSearch from '../../components/common/ResponsiveSearch'
 import ModalHeader from '../../components/ModalHeader'
@@ -518,12 +518,14 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
                 const color = activeFilterColors[key]
                 return <button type="button" key={key} style={color ? { background: color, borderColor: color, color: getContrastTextColor(color) } : undefined} aria-label={`${activeFilterLabels[key] || filters[key]}: Filter entfernen`} onClick={() => update(key, '')}>{key === 'account' && activePaymentAccount && paymentFilterIcon(activePaymentAccount, true)}{activeFilterLabels[key] || filters[key]} <span aria-hidden="true">×</span></button>
             })}</div>
+            {!stornoPairIds && !invalidRange && !payload.type && !payload.sphere && !payload.primaryClassificationValueId && !payload.tag &&
+                        <OpeningBalanceRows accounts={paymentAccounts} filters={payload} assignmentName={row => row.kind === 'budget' ? budgets.find(b => b.id === row.id)?.label : earmarks.find(e => e.id === row.id)?.name} />}
             <div className="bp-main-columns">
                 <section className="bp-panel bp-list" aria-label="Buchungsliste" aria-busy={loading}>
                     {similarTo && <section className="bp-similar"><div className="bp-section-heading"><h3>Ähnliche Buchungen</h3><button className="btn ghost" aria-label="Ähnliche Buchungen schließen" onClick={() => setSimilarTo(null)}><IconX size={16} /></button></div><p className="bp-dim">Bis zu 5 Treffer · gleiche Art · Suche nach „{similarQuery(similarTo)}“ · alle Zeiträume</p>{similarLoading ? <p role="status">Suche läuft …</p> : similarError ? <p role="alert">{similarError}</p> : !similarRows.length ? <p>Keine ähnlichen Buchungen gefunden.</p> : similarRows.map(row => <button className="btn" key={row.id} onClick={() => selectRow(row)}><span>{row.description || row.voucherNo}<small>{prettyDate(row.date)}</small></span><strong>{signedMoney.format(signedAmount(row))}</strong></button>)}</section>}
                     <div className="bp-list-scroll">
                     <header className="bp-list-header">
-                        <div className="bp-list-toolbar"><strong>{total} Buchungen</strong>{activePaymentAccount?.openingDate && activePaymentAccount.openingDate <= (filters.to || today) && <span className="helper">{openingLabel(activePaymentAccount)}</span>}{loading && <span className="bp-load-status" role="status">Wird aktualisiert …</span>}</div>
+                        <div className="bp-list-toolbar"><strong>{total} Buchungen</strong>{loading && <span className="bp-load-status" role="status">Wird aktualisiert …</span>}</div>
                         <div className="bp-column-labels">{sortColumn('date', 'Datum')}{sortColumn('description', 'Buchung')}{sortColumn('payment', 'Zahlweg')}{sortColumn('gross', 'Betrag')}</div>
                     </header>
                     <div className="bp-results">{invalidRange ? <p role="alert" className="bp-empty">„Von“ darf nicht nach „Bis“ liegen.</p> : error ? <div role="alert" className="bp-empty">{error}<button className="btn" onClick={refresh}>Erneut versuchen</button></div> : loading && !summary ? <p className="bp-empty" role="status">Buchungen werden geladen …</p> : rows.length === 0 ? <div className="bp-empty"><IconReceipt2 size={36} /><h2>Keine Buchungen gefunden</h2><p>Wähle einen anderen Zeitraum oder setze die Filter zurück.</p></div> : <div className="bp-rows">{rows.map(row => <div key={row.id} data-voucher-id={row.id} role="button" tabIndex={loading ? -1 : 0} className={`bp-row${row.originalId ? ' bp-row--storno' : row.reversedById ? ' bp-row--storniert' : ''}${selected?.id === row.id ? ' is-selected' : ''}`} aria-pressed={selected?.id === row.id} aria-disabled={loading} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); if (!loading) selectRow(row, event.currentTarget) } }} onClick={event => { if (!loading) selectRow(row, event.currentTarget) }} onDoubleClick={event => { if (!loading) selectRow(row, event.currentTarget, true) }} title="Doppelklick für vollständige Buchungsdetails">

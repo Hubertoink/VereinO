@@ -102,9 +102,9 @@ for (const theme of ['light', 'dark']) {
     await inspector.getByRole('button', { name: 'Budget zuordnen' }).click()
     const budget = page.getByRole('dialog', { name: 'Budget zuordnen' })
     await budget.getByRole('button', { name: 'Sommerfest', exact: true }).click()
-    await budget.getByRole('spinbutton', { name: 'Betrag für Sommerfest' }).fill('300')
+    await budget.getByRole('textbox', { name: 'Betrag für Sommerfest' }).fill('300')
     await budget.getByRole('button', { name: 'Jugendarbeit', exact: true }).click()
-    await expect(budget.getByRole('spinbutton', { name: 'Betrag für Jugendarbeit' })).toHaveValue(
+    await expect(budget.getByRole('textbox', { name: 'Betrag für Jugendarbeit' })).toHaveValue(
       '200'
     )
     await page.screenshot({ path: info.outputPath(`assignment-${theme}.png`) })
@@ -164,7 +164,7 @@ test('narrow inspector keeps draft when Escape closes dropdown and rejects exces
   await inspector.getByRole('button', { name: 'Budget zuordnen' }).click()
   const budget = page.getByRole('dialog', { name: 'Budget zuordnen' })
   await budget.getByRole('button', { name: 'Sommerfest', exact: true }).click()
-  await budget.getByRole('spinbutton', { name: 'Betrag für Sommerfest' }).fill('501')
+  await budget.getByRole('textbox', { name: 'Betrag für Sommerfest' }).fill('501')
   await page.screenshot({ path: info.outputPath('narrow-assignment.png') })
   const bounds = await budget.boundingBox()
   expect(bounds!.x).toBeGreaterThanOrEqual(0)

@@ -44,7 +44,7 @@ for (const presentation of ['expanded', 'detached'] as const) {
         await account.click()
         await page.getByRole('option').first().click()
         await dialog.locator('#quick-add-date').fill('2026-10-08')
-        await dialog.getByRole('spinbutton', { name: 'Brutto-Betrag' }).fill('25')
+        await dialog.getByRole('textbox', { name: 'Brutto-Betrag' }).fill('25')
         await dialog.getByRole('button', { name: 'Weitere Speicheraktionen' }).click()
         await dialog.getByRole('menuitem', { name: 'Speichern & neu', exact: true }).click()
 
@@ -61,7 +61,7 @@ for (const presentation of ['expanded', 'detached'] as const) {
         await account.click()
         await page.getByRole('option').first().click()
         await dialog.locator('#quick-add-date').fill('2026-10-08')
-        await dialog.getByRole('spinbutton', { name: 'Brutto-Betrag' }).fill('30')
+        await dialog.getByRole('textbox', { name: 'Brutto-Betrag' }).fill('30')
         await dialog.getByRole('button', { name: 'Weitere Speicheraktionen' }).click()
         await dialog.getByRole('menuitem', { name: 'Speichern & schließen', exact: true }).click()
         if (presentation === 'detached') await expect.poll(() => page.isClosed()).toBe(true)

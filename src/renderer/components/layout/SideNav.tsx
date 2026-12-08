@@ -73,7 +73,9 @@ export function SideNav({ globalSearch, dismissSidebar, workYearControl, footerA
   useEffect(() => {
     try { localStorage.setItem(sectionsStorageKey, JSON.stringify(closedSections)) } catch { /* Optional layout preference. */ }
   }, [closedSections])
-  const mainItems = items.filter(item => item.group !== 'system')
+  const lastItem = items[items.length - 1]
+  const footerItem = lastItem?.group === 'system' ? lastItem : undefined
+  const mainItems = footerItem ? items.slice(0, -1) : items
   const renderItem = (item: NavItem) => {
     const isActive = activePage === item.key
     const isAiRunning = aiBusy && item.key === 'KI'
@@ -119,7 +121,7 @@ export function SideNav({ globalSearch, dismissSidebar, workYearControl, footerA
       </div>
       <div className="sidebar-nav-footer">
         {footerActions}
-        {items.filter(item => item.group === 'system').map(renderItem)}
+        {footerItem && renderItem(footerItem)}
         {appVersion && onOpenChangelog && <button type="button" className={`sidebar-version${updateVersion ? ' sidebar-version--update' : ''}`} onClick={onOpenChangelog} title={versionDescription} aria-label={versionDescription.replaceAll(' · ', ', ')}>{collapsed ? `v${appVersion}` : `VereinO · v${appVersion}`}</button>}
       </div>
     </nav>

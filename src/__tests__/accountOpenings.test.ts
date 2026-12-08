@@ -7,6 +7,8 @@ import { buildDashboardMonths } from '../renderer/views/DashboardPlus/dashboardP
 import { accountPositionAt, totalAccountBalance } from '../renderer/utils/accountBalance'
 import { cashBalance, listVoucherYears, monthlyVouchers, summarizeVouchers } from '../../electron/main/repositories/vouchers'
 import { configureSetupAccounts, listPaymentAccounts, upsertPaymentAccount } from '../../electron/main/repositories/paymentAccounts'
+import { bindingUsage } from '../../electron/main/repositories/bindings'
+import { budgetUsage } from '../../electron/main/repositories/budgets'
 import { setSetting } from '../../electron/main/services/settings'
 
 const Sqlite = require('node:sqlite').DatabaseSync
@@ -141,4 +143,31 @@ test('setup applies account choices and openings together without creating vouch
   expect(rows.find(account => account.id === cashId)?.isActive).toBe(0)
   expect(rows.find(account => account.name === 'Festkasse')).toMatchObject({ isActive: 1, openingCents: opening.amountCents, openingDate: date })
   expect(db.prepare('SELECT COUNT(*) AS n FROM vouchers').get().n).toBe(1)
+})
+
+test('opening allocations can be reclassified after period close without changing cash, turnover or assignment movements', () => {
+  db.exec(`DELETE FROM vouchers;
+    INSERT INTO budgets(id,year,sphere,amount_planned) VALUES (10,2025,'IDEELL',40);
+    INSERT INTO earmarks(id,code,name) VALUES (10,'J','Jugend'), (11,'S','Sport');`)
+  const start = { date, amountCents: 120000, allocations: [
+    { kind: 'budget' as const, id: 10, amountCents: 120000 },
+    { kind: 'earmark' as const, id: 10, amountCents: 90000 }, { kind: 'earmark' as const, id: 11, amountCents: 30000 }
+  ] }
+  saveBank({ opening: start })
+  expect(listPaymentAccounts().find(a => a.id === bankId)?.openingAllocations).toEqual(start.allocations)
+  expect(bindingUsage(10, { to: '2025-12-30' }).remaining).toBe(0)
+  expect(bindingUsage(10, { from: date, to: date })).toMatchObject({ opening: 900, remaining: 900, allocated: 0, released: 0, monthly: [] })
+  expect(budgetUsage({ budgetId: 10 })).toMatchObject({ opening: 1200, remaining: 1240, inflow: 0, spent: 0, count: 0 })
+  expect(() => saveBank({ opening: { ...start, allocations: [...start.allocations, start.allocations[1]] } })).toThrow('Doppelte')
+  expect(() => saveBank({ opening: { ...start, amountCents: 10000 } })).toThrow('übersteigen')
+  setSetting('period_lock', { closedUntil: date }, db)
+  const updated = { ...start, allocations: [start.allocations[0], { ...start.allocations[2], amountCents: 120000 }] }
+  saveBank({ previousOpening: start, opening: updated })
+  expect(() => saveBank({ previousOpening: start, opening: start })).toThrow('zwischenzeitlich')
+  expect(() => saveBank({ previousOpening: updated, opening: { ...updated, amountCents: 150000 } })).toThrow('abgeschlossen')
+  expect(cashBalance({ to: date, budgetId: 10 }).BANK).toBe(1200)
+  expect(bindingUsage(10).remaining).toBe(0)
+  expect(bindingUsage(11).remaining).toBe(1200)
+  expect(cashBalance({ to: date }).BANK).toBe(1200)
+  expect(db.prepare('SELECT COUNT(*) AS n FROM vouchers').get().n).toBe(0)
 })

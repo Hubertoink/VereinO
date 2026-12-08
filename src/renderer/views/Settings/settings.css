@@ -747,7 +747,7 @@
 .account-opening-value small, .account-opening-summary .account-opening-edit { display: inline-flex; align-items: center; gap: 6px; }
 .account-opening-summary .account-opening-edit { border: 1px solid var(--border); background: var(--surface); }
 .account-opening-summary .account-opening-edit:hover { border-color: var(--accent); }
-.account-opening-popover { width: 360px; }
+.account-opening-popover { width: 430px; }
 .account-opening-popover form { display: grid; gap: 10px; }
 .account-opening-popover form > .btn { justify-self: end; }
 .account-opening-popover .helper:empty { display: none; }

@@ -126,15 +126,15 @@ export async function generateFiscalReportPDF(options: FiscalReportOptions): Pro
         const openingUsage = bindingUsage(b.id, { to: previousYearEndDate })
         // Opening balance = budget (initial capital) + transactions before this year
         const initialBudget = Number(b.budget) || 0
-        const openingBalance = initialBudget + openingUsage.balance
-        // Calculate current year usage
         const usage = bindingUsage(b.id, { from, to })
-        // Closing balance = opening + year movements
-        const closingBalance = openingBalance + usage.balance
+        const openingBalance = initialBudget + openingUsage.balance + (usage.openingAtStart ?? 0)
+        const addedOpenings = (usage.opening ?? 0) - (usage.openingAtStart ?? 0)
+        const closingBalance = openingBalance + addedOpenings + usage.balance
         return {
           name: b.name,
           code: b.code,
           openingBalance,
+          addedOpenings,
           allocated: usage.allocated,
           released: usage.released,
           closingBalance
@@ -158,9 +158,10 @@ export async function generateFiscalReportPDF(options: FiscalReportOptions): Pro
           name: b.name || b.categoryName || b.projectName || `Budget ${b.id}`,
           sphere: b.sphere,
           amountPlanned: Number(b.amountPlanned) || 0,
+          opening: usage.opening ?? 0,
           spent: Number(usage.spent) || 0,
           inflow: Number(usage.inflow) || 0,
-          remaining: (Number(b.amountPlanned) || 0) - (Number(usage.spent) || 0) + (Number(usage.inflow) || 0)
+          remaining: usage.remaining ?? ((Number(b.amountPlanned) || 0) - (Number(usage.spent) || 0) + (Number(usage.inflow) || 0))
         }
       })
     } catch {
@@ -509,6 +510,7 @@ export async function generateFiscalReportPDF(options: FiscalReportOptions): Pro
       <tr>
         <th>Zweckbindung</th>
         <th class="number">Anfangsbestand</th>
+        ${bindingsData.some(b => Math.abs(b.addedOpenings) >= 0.005) ? '<th class="number">Unterjährige Anfangsbestände</th>' : ''}
         <th class="number">Zufluss</th>
         <th class="number">Abfluss</th>
         <th class="number">Endbestand</th>
@@ -519,6 +521,7 @@ export async function generateFiscalReportPDF(options: FiscalReportOptions): Pro
         <tr>
           <td>${esc(b.name)}${b.code ? ` <span class="helper">(${esc(b.code)})</span>` : ''}</td>
           <td class="number">${euro(b.openingBalance)}</td>
+          ${bindingsData.some(item => Math.abs(item.addedOpenings) >= 0.005) ? `<td class="number">${euro(b.addedOpenings)}</td>` : ''}
           <td class="number positive">${euro(b.allocated)}</td>
           <td class="number negative">${euro(b.released)}</td>
           <td class="number ${b.closingBalance >= 0 ? 'positive' : 'negative'}">${euro(b.closingBalance)}</td>
@@ -527,6 +530,7 @@ export async function generateFiscalReportPDF(options: FiscalReportOptions): Pro
       <tr class="total-row">
         <td>Summe zweckgebundene Mittel</td>
         <td class="number">${euro(bindingsData.reduce((sum, b) => sum + b.openingBalance, 0))}</td>
+        ${bindingsData.some(b => Math.abs(b.addedOpenings) >= 0.005) ? `<td class="number">${euro(bindingsData.reduce((sum, b) => sum + b.addedOpenings, 0))}</td>` : ''}
         <td class="number">${euro(bindingsData.reduce((sum, b) => sum + b.allocated, 0))}</td>
         <td class="number">${euro(bindingsData.reduce((sum, b) => sum + b.released, 0))}</td>
         <td class="number">${euro(bindingsData.reduce((sum, b) => sum + b.closingBalance, 0))}</td>
@@ -543,6 +547,7 @@ export async function generateFiscalReportPDF(options: FiscalReportOptions): Pro
         <th>Budget</th>
         <th>Sphäre</th>
         <th class="number">Geplant</th>
+        ${budgetsData.some(b => b.opening) ? '<th class="number">Aus Anfangsbeständen</th>' : ''}
         <th class="number">Ausgegeben</th>
         <th class="number">Einnahmen</th>
         <th class="number">Verfügbar</th>
@@ -554,6 +559,7 @@ export async function generateFiscalReportPDF(options: FiscalReportOptions): Pro
           <td>${esc(b.name)}</td>
           <td><span class="sphere-badge sphere-${b.sphere}">${esc(b.sphere)}</span></td>
           <td class="number">${euro(b.amountPlanned)}</td>
+          ${budgetsData.some(item => item.opening) ? `<td class="number">${euro(b.opening)}</td>` : ''}
           <td class="number negative">${euro(b.spent)}</td>
           <td class="number positive">${euro(b.inflow)}</td>
           <td class="number ${b.remaining >= 0 ? 'positive' : 'negative'}">${euro(b.remaining)}</td>
@@ -562,6 +568,7 @@ export async function generateFiscalReportPDF(options: FiscalReportOptions): Pro
       <tr class="total-row">
         <td colspan="2">Summe Budgets</td>
         <td class="number">${euro(budgetsData.reduce((sum, b) => sum + b.amountPlanned, 0))}</td>
+        ${budgetsData.some(b => b.opening) ? `<td class="number">${euro(budgetsData.reduce((sum, b) => sum + b.opening, 0))}</td>` : ''}
         <td class="number">${euro(budgetsData.reduce((sum, b) => sum + b.spent, 0))}</td>
         <td class="number">${euro(budgetsData.reduce((sum, b) => sum + b.inflow, 0))}</td>
         <td class="number">${euro(budgetsData.reduce((sum, b) => sum + b.remaining, 0))}</td>

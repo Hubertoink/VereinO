@@ -1,3 +1,4 @@
+import { sameOpening } from '../../../../shared/accountOpening'
 import { openingDraft, parseOpening, type OpeningDraft } from '../../utils/accountOpening'
 import type { TSetupAccountsInput } from '../../../../electron/main/ipc/schemas'
 
@@ -35,7 +36,7 @@ export function setupAccountChanges(accounts: SetupAccount[]): TSetupAccountsInp
       changes.create.push({ name, kind, opening })
     } else {
       const previous = parseOpening(openingDraft(existing))
-      if (opening?.date !== previous?.date || opening?.amountCents !== previous?.amountCents) {
+      if (!sameOpening(previous, opening)) {
         changes.openings.push({ accountId: existing.id, previous, opening })
       }
     }

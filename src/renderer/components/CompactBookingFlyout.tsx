@@ -1,3 +1,4 @@
+import MoneyInput from './common/MoneyInput'
 import { CameraAttachmentButton } from './booking/CameraAttachmentButton'
 import { selectDraftBookingType } from '../utils/bookingType'
 import { canPreviewAttachment, type AttachmentPreviewRequest } from '../utils/attachmentPreview'
@@ -612,8 +613,7 @@ export default function CompactBookingFlyout({
                   }} ariaLabel="Netto oder Brutto Modus" options={[{ value: 'GROSS', label: 'Brutto' }, { value: 'NET', label: 'Netto' }]} />
                 )}
                 <span className="adorn-wrap">
-                  <input ref={amountInputRef} className={`input amount-input${hasInvalidAmount ? ' input-error' : ''}`} type="number" step="0.01" value={(qa.type === 'TRANSFER' || qa.type === 'INTERNAL' || qa.mode === 'GROSS') ? qa.grossAmount ?? '' : qa.netAmount ?? ''} onFocus={(event) => event.currentTarget.select()} onChange={(event) => {
-                    const value = event.target.value === '' ? undefined : Number(event.target.value)
+                  <MoneyInput ref={amountInputRef} className={`input amount-input${hasInvalidAmount ? ' input-error' : ''}`} value={(qa.type === 'TRANSFER' || qa.type === 'INTERNAL' || qa.mode === 'GROSS') ? qa.grossAmount ?? '' : qa.netAmount ?? ''} onFocus={(event) => event.currentTarget.select()} onValueChange={(value) => {
                     const usesGrossInput = qa.type === 'TRANSFER' || qa.type === 'INTERNAL' || qa.mode === 'GROSS'
                     const nextGross = usesGrossInput
                       ? Number(value || 0)
@@ -690,9 +690,9 @@ export default function CompactBookingFlyout({
                       return { value: String(budget.id), label: `${budget.label}${disabled ? ' (außerhalb Zeitraum)' : ''}`, disabled }
                     })
                   ]} />
-                  <span className="adorn-wrap"><input className={`input${assignmentAmountIsInvalid(assignment.amount) ? ' input-error' : ''}`} type="number" step="0.01" min={qa.type === 'INTERNAL' ? undefined : '0.01'} value={assignment.amount ?? ''} onChange={(event) => {
+                  <span className="adorn-wrap"><MoneyInput className={`input${assignmentAmountIsInvalid(assignment.amount) ? ' input-error' : ''}`} value={assignment.amount ?? ''} onValueChange={(value) => {
                     const next = [...budgets]
-                    next[index] = { ...assignment, amount: event.target.value === '' ? 0 : Number(event.target.value) }
+                    next[index] = { ...assignment, amount: value ?? 0 }
                     patchQa({ budgets: next })
                   }} aria-label={`Budgetbetrag ${index + 1}`} aria-invalid={assignmentAmountIsInvalid(assignment.amount)} /><span className="adorn-suffix">€</span></span>
                   <button type="button" className="compact-booking-remove-row" onClick={() => patchQa({ budgets: budgets.filter((_, itemIndex) => itemIndex !== index) })} aria-label={`Budget ${index + 1} entfernen`}>×</button>
@@ -728,9 +728,9 @@ export default function CompactBookingFlyout({
                       return { value: String(earmark.id), label: `${earmark.code} – ${earmark.name}${disabled ? ' (außerhalb Zeitraum)' : ''}`, disabled }
                     })
                   ]} />
-                  <span className="adorn-wrap"><input className={`input${assignmentAmountIsInvalid(assignment.amount) ? ' input-error' : ''}`} type="number" step="0.01" min={qa.type === 'INTERNAL' ? undefined : '0.01'} value={assignment.amount ?? ''} onChange={(event) => {
+                  <span className="adorn-wrap"><MoneyInput className={`input${assignmentAmountIsInvalid(assignment.amount) ? ' input-error' : ''}`} value={assignment.amount ?? ''} onValueChange={(value) => {
                     const next = [...assignedEarmarks]
-                    next[index] = { ...assignment, amount: event.target.value === '' ? 0 : Number(event.target.value) }
+                    next[index] = { ...assignment, amount: value ?? 0 }
                     patchQa({ earmarksAssigned: next })
                   }} aria-label={`Zweckbindungsbetrag ${index + 1}`} aria-invalid={assignmentAmountIsInvalid(assignment.amount)} /><span className="adorn-suffix">€</span></span>
                   <button type="button" className="compact-booking-remove-row" onClick={() => patchQa({ earmarksAssigned: assignedEarmarks.filter((_, itemIndex) => itemIndex !== index) })} aria-label={`Zweckbindung ${index + 1} entfernen`}>×</button>

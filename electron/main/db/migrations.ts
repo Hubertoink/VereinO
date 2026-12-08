@@ -865,7 +865,20 @@ const MIGRATIONS: Mig[] = [
       voucher_id INTEGER REFERENCES vouchers(id) ON DELETE SET NULL
     );`
   },
-  { version: 49, up: repairLinkedVoucherReversals }
+  { version: 49, up: repairLinkedVoucherReversals },
+  {
+    version: 50,
+    up: `CREATE TABLE opening_allocations (
+      account_id INTEGER NOT NULL REFERENCES payment_account_openings(account_id) ON DELETE CASCADE,
+      budget_id INTEGER REFERENCES budgets(id) ON DELETE RESTRICT,
+      earmark_id INTEGER REFERENCES earmarks(id) ON DELETE RESTRICT,
+      amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+      CHECK ((budget_id IS NULL) <> (earmark_id IS NULL)),
+      UNIQUE(account_id, budget_id), UNIQUE(account_id, earmark_id)
+    );
+    CREATE INDEX idx_opening_allocation_budget ON opening_allocations(budget_id);
+    CREATE INDEX idx_opening_allocation_earmark ON opening_allocations(earmark_id);`
+  }
 ]
 
 /** Correct only reciprocal, generated reversals with the original signed amounts or the former ABS projection. */

@@ -1,3 +1,4 @@
+import { assignedOpening } from './accountOpenings'
 import { assignmentMonthly } from './assignmentMonthly'
 import Database from 'better-sqlite3'
 import { getDb, withTransaction } from '../db/database'
@@ -46,8 +47,9 @@ export function deleteBinding(id: number) {
     const d = getDb()
     d.transaction(() => {
         const referenced = d.prepare(`SELECT 1 FROM vouchers WHERE earmark_id = ?
-            UNION ALL SELECT 1 FROM voucher_earmarks WHERE earmark_id = ? LIMIT 1`).get(id, id)
-        if (referenced) throw new Error('Zweckbindung wird in Buchungen verwendet. Bitte archivieren.')
+            UNION ALL SELECT 1 FROM voucher_earmarks WHERE earmark_id = ?
+            UNION ALL SELECT 1 FROM opening_allocations WHERE earmark_id = ? LIMIT 1`).get(id, id, id)
+        if (referenced) throw new Error('Zweckbindung wird in Buchungen oder Anfangsbeständen verwendet. Bitte archivieren.')
         d.prepare('DELETE FROM earmarks WHERE id=?').run(id)
     })()
     return { id }
@@ -60,8 +62,9 @@ export function bindingUsage(earmarkId: number, params?: { from?: string; to?: s
     const released = monthly.reduce((sum, row) => sum + row.spent, 0)
     const metaRow = d.prepare(`SELECT budget, start_date as startDate, end_date as endDate FROM earmarks WHERE id=?`).get(earmarkId) as any
     const budget = Number(metaRow?.budget ?? 0) || 0
+    const opening = params?.sphere ? 0 : assignedOpening('earmark', earmarkId, params?.to)
     const balance = Math.round((allocated - released) * 100) / 100
-    const remaining = Math.round(((budget + allocated - released) * 100)) / 100
+    const remaining = Math.round(((budget + opening + allocated - released) * 100)) / 100
     // Counts: total, inside, and outside relative to earmark's own date range
     const startDate = metaRow?.startDate || null
     const endDate = metaRow?.endDate || null
@@ -91,5 +94,6 @@ export function bindingUsage(earmarkId: number, params?: { from?: string; to?: s
         insideCount = Number(insideRow?.c || 0)
         outsideCount = Math.max(0, legacyAwareTotalCount - insideCount)
     }
-    return { monthly, allocated: Math.round(allocated * 100) / 100, released: Math.round(released * 100) / 100, balance, budget, remaining, totalCount: legacyAwareTotalCount, insideCount, outsideCount, startDate, endDate }
+    const openingAtStart = params?.from && !params.sphere ? assignedOpening('earmark', earmarkId, params.from) : 0
+    return { opening, openingAtStart, monthly, allocated: Math.round(allocated * 100) / 100, released: Math.round(released * 100) / 100, balance, budget, remaining, totalCount: legacyAwareTotalCount, insideCount, outsideCount, startDate, endDate }
 }

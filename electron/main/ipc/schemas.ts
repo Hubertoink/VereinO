@@ -301,6 +301,9 @@ export type TVoucherUpdateOutput = z.infer<typeof VoucherUpdateOutput>
 export type TVoucherDeleteInput = z.infer<typeof VoucherDeleteInput>
 export type TVoucherDeleteOutput = z.infer<typeof VoucherDeleteOutput>
 
+const OpeningAllocations = z.array(z.object({
+  kind: z.enum(['budget', 'earmark']), id: z.number().int().positive(), amountCents: z.number().int().positive().safe()
+})).optional()
 const PaymentAccountShape = z.object({
   id: z.number(),
   name: z.string(),
@@ -311,11 +314,12 @@ const PaymentAccountShape = z.object({
   isActive: z.number(),
   openingDate: z.string().nullable(),
   openingCents: z.number().int().nullable(),
+  openingAllocations: OpeningAllocations,
   bookingCount: z.number().int().nonnegative()
 })
 export const PaymentAccountsListInput = z.object({ activeOnly: z.boolean().optional() }).optional()
 export const PaymentAccountsListOutput = z.object({ rows: z.array(PaymentAccountShape) })
-const AccountOpeningValue = z.object({ date: z.string(), amountCents: z.number().int().safe() }).nullable()
+const AccountOpeningValue = z.object({ date: z.string(), amountCents: z.number().int().safe(), allocations: OpeningAllocations }).nullable()
 export const OpeningVoucherInput = z.object({ accountId: z.number().int().positive(), voucherNo: z.string().trim().min(1) })
 export type TOpeningVoucherInput = z.infer<typeof OpeningVoucherInput>
 export const AccountOpeningChanges = z.array(z.object({ accountId: z.number().int().positive(), opening: AccountOpeningValue, previous: AccountOpeningValue }))
@@ -522,6 +526,7 @@ export const BindingUsageInput = z.object({
   sphere: Sphere.optional()
 })
 export const BindingUsageOutput = z.object({
+  opening: z.number().optional(),
   monthly: z.array(z.object({ month: z.string(), inflow: z.number(), spent: z.number() })).optional(),
   allocated: z.number(),
   released: z.number(),
@@ -606,6 +611,7 @@ export const BudgetUsageInput = z.object({
   to: z.string().optional()
 })
 export const BudgetUsageOutput = z.object({
+  opening: z.number().optional(),
   monthly: z.array(z.object({ month: z.string(), inflow: z.number(), spent: z.number() })).optional(),
   spent: z.number(),
   inflow: z.number(),

@@ -195,13 +195,15 @@ export async function generateTreasurerReportPDF(options: TreasurerReportOptions
         .map((b: any) => {
           const openingUsage = bindingUsage(b.id, { to: previousYearEnd })
           const initialBudget = Number(b.budget) || 0
-          const openingBalance = initialBudget + openingUsage.balance
           const usage = bindingUsage(b.id, { from, to })
-          const closingBalance = openingBalance + usage.balance
+          const openingBalance = initialBudget + openingUsage.balance + (usage.openingAtStart ?? 0)
+          const addedOpenings = (usage.opening ?? 0) - (usage.openingAtStart ?? 0)
+          const closingBalance = openingBalance + addedOpenings + usage.balance
           return {
             name: b.name,
             code: b.code,
             openingBalance,
+            addedOpenings,
             allocated: usage.allocated,
             released: usage.released,
             closingBalance
@@ -225,9 +227,10 @@ export async function generateTreasurerReportPDF(options: TreasurerReportOptions
           name: b.name || b.categoryName || b.projectName || `Budget ${b.id}`,
           sphere: b.sphere,
           amountPlanned: Number(b.amountPlanned) || 0,
+          opening: usage.opening ?? 0,
           spent: Number(usage.spent) || 0,
           inflow: Number(usage.inflow) || 0,
-          remaining: (Number(b.amountPlanned) || 0) - (Number(usage.spent) || 0) + (Number(usage.inflow) || 0)
+          remaining: usage.remaining ?? ((Number(b.amountPlanned) || 0) - (Number(usage.spent) || 0) + (Number(usage.inflow) || 0))
         }
       })
       if (budgetsData.length === 0) budgetsData = []
@@ -681,6 +684,7 @@ export async function generateTreasurerReportPDF(options: TreasurerReportOptions
       <tr>
         <th>Zweckbindung</th>
         <th class="number">Anfangsbestand</th>
+        ${bindingsData.some(b => Math.abs(b.addedOpenings) >= 0.005) ? '<th class="number">Unterjährige Anfangsbestände</th>' : ''}
         <th class="number">Zufluss</th>
         <th class="number">Abfluss</th>
         <th class="number">Endbestand</th>
@@ -691,6 +695,7 @@ export async function generateTreasurerReportPDF(options: TreasurerReportOptions
         <tr>
           <td>${esc(b.name)}${b.code ? ` <span style="color:#888;font-size:9pt">(${esc(b.code)})</span>` : ''}</td>
           <td class="number">${euro(b.openingBalance)}</td>
+          ${bindingsData.some(item => Math.abs(item.addedOpenings) >= 0.005) ? `<td class="number">${euro(b.addedOpenings)}</td>` : ''}
           <td class="number positive">${euro(b.allocated)}</td>
           <td class="number negative">${euro(b.released)}</td>
           <td class="number ${b.closingBalance >= 0 ? 'positive' : 'negative'}">${euro(b.closingBalance)}</td>
@@ -699,6 +704,7 @@ export async function generateTreasurerReportPDF(options: TreasurerReportOptions
       <tr class="total-row">
         <td>Summe</td>
         <td class="number">${euro(bindingsData.reduce((s: number, b: any) => s + b.openingBalance, 0))}</td>
+        ${bindingsData.some(b => Math.abs(b.addedOpenings) >= 0.005) ? `<td class="number">${euro(bindingsData.reduce((sum, b) => sum + b.addedOpenings, 0))}</td>` : ''}
         <td class="number">${euro(bindingsData.reduce((s: number, b: any) => s + b.allocated, 0))}</td>
         <td class="number">${euro(bindingsData.reduce((s: number, b: any) => s + b.released, 0))}</td>
         <td class="number">${euro(bindingsData.reduce((s: number, b: any) => s + b.closingBalance, 0))}</td>
@@ -718,6 +724,7 @@ export async function generateTreasurerReportPDF(options: TreasurerReportOptions
         <th>Budget</th>
         <th>Sphäre</th>
         <th class="number">Geplant</th>
+        ${budgetsData.some(b => b.opening) ? '<th class="number">Aus Anfangsbeständen</th>' : ''}
         <th class="number">Ausgegeben</th>
         <th class="number">Verfügbar</th>
       </tr>
@@ -728,6 +735,7 @@ export async function generateTreasurerReportPDF(options: TreasurerReportOptions
           <td>${esc(b.name)}</td>
           <td><span class="sphere-badge" style="background:${spheres.find(s=>s.key===b.sphere)?.bg||'#eee'};color:${spheres.find(s=>s.key===b.sphere)?.color||'#333'}">${esc(b.sphere)}</span></td>
           <td class="number">${euro(b.amountPlanned)}</td>
+          ${budgetsData.some(item => item.opening) ? `<td class="number">${euro(b.opening)}</td>` : ''}
           <td class="number negative">${euro(b.spent)}</td>
           <td class="number ${b.remaining >= 0 ? 'positive' : 'negative'}">${euro(b.remaining)}</td>
         </tr>
@@ -735,6 +743,7 @@ export async function generateTreasurerReportPDF(options: TreasurerReportOptions
       <tr class="total-row">
         <td colspan="2">Summe</td>
         <td class="number">${euro(budgetsData.reduce((s: number, b: any) => s + b.amountPlanned, 0))}</td>
+        ${budgetsData.some(b => b.opening) ? `<td class="number">${euro(budgetsData.reduce((sum, b) => sum + b.opening, 0))}</td>` : ''}
         <td class="number">${euro(budgetsData.reduce((s: number, b: any) => s + b.spent, 0))}</td>
         <td class="number">${euro(budgetsData.reduce((s: number, b: any) => s + b.remaining, 0))}</td>
       </tr>

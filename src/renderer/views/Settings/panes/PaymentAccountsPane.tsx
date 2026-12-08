@@ -68,7 +68,7 @@ function OpeningEditor({ draft, anchor, onClose, onApply }: {
   const [preview, setPreview] = React.useState(draft.preview)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState('')
-  const value = preview ? openingDraft({ openingDate: preview.date, openingCents: preview.amountCents }) : opening
+  const value = preview ? openingDraft({ openingDate: preview.date, openingCents: preview.amountCents, openingAllocations: opening.allocations }) : opening
   const needsPreview = !!voucherNo.trim() && !preview
   async function apply() {
     if (busy) return
@@ -80,7 +80,7 @@ function OpeningEditor({ draft, anchor, onClose, onApply }: {
         return
       }
       const parsed = parseOpening(value)
-      onApply({ opening: openingDraft({ openingDate: parsed?.date, openingCents: parsed?.amountCents }), openingVoucherNo: voucherNo.trim(), preview })
+      onApply({ opening: openingDraft({ openingDate: parsed?.date, openingCents: parsed?.amountCents, openingAllocations: parsed?.allocations }), openingVoucherNo: voucherNo.trim(), preview })
       anchor.trigger.focus({ preventScroll: true })
     } catch (reason) {
       setError(cleanIpcErrorMessage(reason instanceof Error ? reason.message : String(reason)))
@@ -155,7 +155,7 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
       await window.api.paymentAccounts.upsert({
         id: draft.id,
         ...((!draft.id || draft.editingOpening) && {
-          opening: draft.preview ? { date: draft.preview.date, amountCents: draft.preview.amountCents } : parseOpening(draft.opening),
+          opening: parseOpening(draft.opening),
           previousOpening: draft.previousOpening ? parseOpening(draft.previousOpening) : null,
           openingVoucherNo: voucherNo || undefined,
         }),

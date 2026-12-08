@@ -1,3 +1,4 @@
+import MoneyInput from '../common/MoneyInput'
 import { CameraAttachmentButton } from '../booking/CameraAttachmentButton'
 import { selectDraftBookingType } from '../../utils/bookingType'
 import ModalHeader, { ModalCloseButton } from '../ModalHeader'
@@ -1088,11 +1089,9 @@ export default function QuickAddModal({
                                     <div className="field field-full-width finance-amount-highlight" {...bankSource.fieldProps('amount')}>
                                         <span className={`adorn-wrap booking-floating-control${(qa as any).grossAmount !== null && (qa as any).grossAmount !== undefined && (qa as any).grossAmount !== '' ? ' booking-floating-control--filled' : ''}`}>
                                             <label htmlFor="quick-add-transfer-amount">Betrag (Transfer) <span className="req-asterisk" aria-hidden="true">*</span></label>
-                                            <input id="quick-add-transfer-amount" className={`input input-transfer ${hasInvalidAmount ? 'input-error' : ''}`} type="number" step="0.01" value={(qa as any).grossAmount ?? ''}
+                                            <MoneyInput id="quick-add-transfer-amount" className={`input input-transfer ${hasInvalidAmount ? 'input-error' : ''}`} value={(qa as any).grossAmount ?? ''}
                                                 onFocus={(e) => e.currentTarget.select()}
-                                                onClick={(e) => e.currentTarget.select()}
-                                                onChange={(e) => {
-                                                    const v = Number(e.target.value)
+                                                onValueChange={(v) => {
                                                     setQa({ ...qa, grossAmount: v })
                                                 }}
                                                 aria-label="Transfer-Betrag"
@@ -1137,11 +1136,9 @@ export default function QuickAddModal({
                                                 </span>
                                                 <span className={`adorn-wrap flex-1 booking-floating-control${((qa as any).mode === 'GROSS' ? (qa as any).grossAmount : qa.netAmount) !== null && ((qa as any).mode === 'GROSS' ? (qa as any).grossAmount : qa.netAmount) !== undefined && ((qa as any).mode === 'GROSS' ? (qa as any).grossAmount : qa.netAmount) !== '' ? ' booking-floating-control--filled' : ''}`}>
                                                     <label htmlFor="quick-add-amount">{(qa as any).mode === 'GROSS' ? 'Brutto' : 'Netto'} <span className="req-asterisk" aria-hidden="true">*</span></label>
-                                                    <input id="quick-add-amount" className={`input amount-input ${hasInvalidAmount ? 'input-error' : ''}`} type="number" step="0.01" value={(qa as any).mode === 'GROSS' ? (qa as any).grossAmount ?? '' : qa.netAmount ?? ''}
+                                                    <MoneyInput id="quick-add-amount" className={`input amount-input ${hasInvalidAmount ? 'input-error' : ''}`} value={(qa as any).mode === 'GROSS' ? (qa as any).grossAmount ?? '' : qa.netAmount ?? ''}
                                                         onFocus={(e) => e.currentTarget.select()}
-                                                        onClick={(e) => e.currentTarget.select()}
-                                                        onChange={(e) => {
-                                                            const v = Number(e.target.value)
+                                                        onValueChange={(v) => {
                                                             if ((qa as any).mode === 'GROSS') setQa({ ...qa, grossAmount: v })
                                                             else setQa({ ...qa, netAmount: v })
                                                         }}
@@ -1281,16 +1278,13 @@ export default function QuickAddModal({
                                                                 ]}
                                                             />
                                                             <span className="adorn-wrap" style={{ width: 110 }}>
-                                                                <input
+                                                                <MoneyInput
                                                                     className="input"
-                                                                    type="number"
-                                                                    step="0.01"
-                                                                    min={qa.type === 'INTERNAL' ? undefined : '0'}
                                                                     value={ba.amount ?? ''}
-                                                                    onChange={(e) => {
+                                                                    onValueChange={(value) => {
                                                                         budgetAutoDistributionRef.current = false
                                                                         const next = [...budgetsList]
-                                                                        next[idx] = { ...next[idx], amount: e.target.value ? Number(e.target.value) : 0 }
+                                                                        next[idx] = { ...next[idx], amount: value ?? 0 }
                                                                         setQa({ ...(qa as any), budgets: next } as any)
                                                                     }}
                                                                     title="Betrag für dieses Budget"
@@ -1391,15 +1385,12 @@ export default function QuickAddModal({
                                                                 ]}
                                                             />
                                                             <span className="adorn-wrap" style={{ width: 110 }}>
-                                                                <input
+                                                                <MoneyInput
                                                                     className="input"
-                                                                    type="number"
-                                                                    step="0.01"
-                                                                    min={qa.type === 'INTERNAL' ? undefined : '0'}
                                                                     value={ea.amount ?? ''}
-                                                                    onChange={(e) => {
+                                                                    onValueChange={(value) => {
                                                                         const next = [...earmarksList]
-                                                                        next[idx] = { ...next[idx], amount: e.target.value ? Number(e.target.value) : 0 }
+                                                                        next[idx] = { ...next[idx], amount: value ?? 0 }
                                                                         setQa({ ...(qa as any), earmarksAssigned: next } as any)
                                                                     }}
                                                                     title="Betrag für diese Zweckbindung"

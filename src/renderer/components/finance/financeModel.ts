@@ -15,10 +15,12 @@ export function fillFinanceMonths(rows: FinanceMonth[], from?: string, to?: stri
   })
 }
 
-export function financeUsage(plan: number, inflow: number, spent: number) {
+export function financeUsage(plan: number, inflow: number, spent: number, opening = 0) {
   const net = Math.round((spent - inflow) * 100) / 100
-  const remaining = Math.round((plan - net) * 100) / 100
-  const percent = plan > 0 ? net / plan * 100 : null
+  const assigned = Math.round((plan + opening + inflow) * 100) / 100
+  const remaining = Math.round((assigned - spent) * 100) / 100
+  const available = plan + opening
+  const percent = plan > 0 && available > 0 ? net / available * 100 : null
   const status = percent === null ? 'Ohne Plan' : percent > 100 ? 'Plan überschritten' : percent === 100 ? 'Aufgebraucht' : percent >= 80 ? 'Fast aufgebraucht' : 'Im Plan'
-  return { net, remaining, percent, status, tone: percent !== null && percent > 100 ? 'danger' : percent !== null && percent >= 80 ? 'warning' : 'neutral' }
+  return { assigned, net, remaining, percent, status, tone: percent !== null && percent > 100 ? 'danger' : percent !== null && percent >= 80 ? 'warning' : 'neutral' }
 }

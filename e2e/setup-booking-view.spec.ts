@@ -18,6 +18,7 @@ test.beforeAll(async () => {
         get: async (provider = 'openai') => ({ provider, hasApiKey: provider === 'mittwald' }),
         set: async input => { window.aiWrites.push(input); return { ok: true } }
       } },
+      budgets: { list: async () => ({ rows: [] }) }, bindings: { list: async () => ({ rows: [] }) },
       paymentAccounts: { list: async () => ({ rows: [{ id: 1, name: 'Bank', kind: 'BANK', sortOrder: 1, isActive: 1, openingDate: null, openingCents: null }] }), configureSetup: async changes => { window.accountWrites.push(changes); return { rows: [] } } },
       settings: { get: async ({key}) => { if (window.failLoad) throw new Error('Laden fehlgeschlagen'); return { value: settings[key] } }, set: async value => { if (value.key === window.failKey) throw new Error('Speichern fehlgeschlagen'); window.writes.push(value); settings[value.key] = value.value; return { ok: true } } },
       organizations: { active: async () => ({ organization: { id: 'org1', name: 'Testverein', profile: window.profile || 'NONPROFIT' } }), setAppearance: async value => { window.preferences.push(value); return { success: true } } },

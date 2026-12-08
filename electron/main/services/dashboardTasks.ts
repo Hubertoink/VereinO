@@ -1,3 +1,4 @@
+import { assignedOpening } from '../repositories/accountOpenings'
 import { getDb } from '../db/database'
 import { getSetting } from './settings'
 import { listBackups } from './backup'
@@ -102,8 +103,11 @@ export async function getDashboardTasks(today: string): Promise<DashboardTasks> 
     const definitions = db.prepare(`SELECT id, name, start_date AS startDate, end_date AS endDate, ${planned} AS planned FROM ${table} WHERE ${active} AND (start_date IS NULL OR start_date<=?) ORDER BY end_date, id`).all(today) as Array<{ id: number; name: string; startDate: string | null; endDate: string | null; planned: number }>
     const items: DashboardTaskItem[] = []
     for (const row of definitions) {
-      const monthly = assignmentMonthly(kind === 'budgets' ? 'budget' : 'earmark', row.id, { from: row.startDate || undefined, to: row.endDate && row.endDate < today ? row.endDate : today })
-      const remaining = Math.round((Number(row.planned || 0) + monthly.reduce((sum, month) => sum + month.inflow - month.spent, 0)) * 100) / 100
+      const allocationKind = kind === 'budgets' ? 'budget' : 'earmark'
+      const to = row.endDate && row.endDate < today ? row.endDate : today
+      const opening = assignedOpening(allocationKind, row.id, to)
+      const monthly = assignmentMonthly(allocationKind, row.id, { from: row.startDate || undefined, to })
+      const remaining = Math.round((Number(row.planned || 0) + opening + monthly.reduce((sum, month) => sum + month.inflow - month.spent, 0)) * 100) / 100
       if (Number(row.planned || 0) > 0 && remaining < -0.005) items.push({ id: `${kind}-over-${row.id}`, title: row.name || `#${row.id}`, detail: 'Budget überschritten', amount: -remaining, level: 'urgent', target: { kind, id: row.id } })
       if (row.endDate && row.endDate <= deadlineDate && remaining > 0.005) items.push({ id: `${kind}-end-${row.id}`, title: row.name || `#${row.id}`, detail: `${row.endDate < today ? 'Zeitraum abgelaufen' : 'Zeitraum endet'} am ${dateLabel(row.endDate)} · Restmittel`, amount: remaining, level: row.endDate < today ? 'urgent' : 'soon', target: { kind, id: row.id } })
     }

@@ -1,7 +1,7 @@
 import type { TSetupAccountsInput } from '../ipc/schemas'
 import type { AccountOpening } from '../../../shared/accountOpening'
 import { ensurePeriodOpen } from '../services/settings'
-import { storeAccountOpening } from './accountOpenings'
+import { readOpeningAllocations, storeAccountOpening } from './accountOpenings'
 import Database from 'better-sqlite3'
 import { getDb } from '../db/database'
 
@@ -28,7 +28,7 @@ export function paymentMethodForAccountKind(kind?: PaymentAccountKind | null): '
 export function listPaymentAccounts(opts?: { activeOnly?: boolean }) {
   const d = getDb()
   const whereSql = opts?.activeOnly ? 'WHERE is_active = 1' : ''
-  return d.prepare(`
+  const accounts = d.prepare(`
     SELECT
       id,
       name,
@@ -46,6 +46,13 @@ export function listPaymentAccounts(opts?: { activeOnly?: boolean }) {
     ${whereSql}
     ORDER BY is_active DESC, sort_order ASC, name COLLATE NOCASE ASC, id ASC
   `).all() as (PaymentAccountRow & { bookingCount: number; openingCents: number | null; openingDate: string | null })[]
+  const byAccount = new Map<number, NonNullable<AccountOpening['allocations']>>()
+  for (const { accountId, kind, id, amountCents } of readOpeningAllocations(d)) {
+    const rows = byAccount.get(accountId) ?? []
+    rows.push({ kind, id, amountCents })
+    byAccount.set(accountId, rows)
+  }
+  return accounts.map(account => ({ ...account, ...(byAccount.has(account.id) && { openingAllocations: byAccount.get(account.id) }) }))
 }
 
 export function getPaymentAccountById(id: number, d: DB = getDb()) {

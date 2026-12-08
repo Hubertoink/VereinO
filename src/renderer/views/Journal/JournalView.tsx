@@ -1,8 +1,8 @@
+import MoneyInput from '../../components/common/MoneyInput'
 import { CameraAttachmentButton } from '../../components/booking/CameraAttachmentButton'
 import { useWorkYear } from '../../context/WorkYearContext'
 import { workYearRange } from '../../utils/workYear'
-import { localIsoDate } from '../../../../shared/recurrence'
-import { openingLabel } from '../../utils/accountOpening'
+import OpeningBalanceRows from '../../components/booking/OpeningBalanceRows'
 import ResponsiveSearch, { type ResponsiveSearchHandle } from '../../components/common/ResponsiveSearch'
 import ModalHeader, { ModalCloseButton } from '../../components/ModalHeader'
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
@@ -239,8 +239,6 @@ export default function JournalView({
     const activeFilterBudgetId = filterBudgetIdProp !== undefined ? filterBudgetIdProp : filterBudgetId
     const activeFilterTag = filterTagProp !== undefined ? filterTagProp : filterTag
     const activeQ = qProp !== undefined ? qProp : q
-    const openingAccount = activeFilterPaymentAccountId ? paymentAccountsById.get(activeFilterPaymentAccountId) : undefined
-    const journalOpening = openingAccount?.openingDate && openingAccount.openingDate <= (activeTo || localIsoDate()) ? openingAccount : undefined
     const debouncedQ = useDebouncedValue(activeQ, 250)
     const activePage = pageProp !== undefined ? pageProp : page
     const loadRequestIdRef = useRef(0)
@@ -1142,10 +1140,9 @@ export default function JournalView({
                     {/* Pagination controls */}
                     <div className="pagination-bar">
                         <div className="pagination-bar__info">
-                            {journalOpening && <span className="helper">{openingLabel(journalOpening)}</span>}
                             <div className="pagination-bar__stat">
                                 <span>Gesamt:</span>
-                                <span className="pagination-bar__stat-value">{totalRows}</span>
+                                <span className="pagination-bar__stat-value">{totalRows.toLocaleString('de-DE')}</span>
                             </div>
                             <div className="pagination-bar__divider" />
                             <div className="pagination-bar__stat">
@@ -1156,28 +1153,26 @@ export default function JournalView({
                                 Doppelklick für Details{!allowVoucherDeletion ? ' – Stornieren in Details' : ''}
                             </div>
                         </div>
-                        {bookingTabs.length > 0 && (
-                            <div className="booking-draft-tabs booking-draft-tabs--pagination" aria-label="Offene Buchungstabs">
-                                {bookingTabs.map((draft) => (
-                                    <div key={draft.id} className={`booking-draft-tab${draft.isActive ? ' booking-draft-tab--active' : ''}${draft.isDetached ? ' booking-draft-tab--detached' : ''}${draft.kind === 'edit' ? ' booking-draft-tab--edit' : ''}${draft.type === 'IN' ? ' booking-draft-tab--type-in' : ''}${draft.type === 'OUT' ? ' booking-draft-tab--type-out' : ''}${draft.type === 'TRANSFER' ? ' booking-draft-tab--type-transfer' : ''}${draft.type === 'INTERNAL' ? ' booking-draft-tab--type-internal' : ''}`}>
-                                        <button type="button" className="booking-draft-tab__open" title={draft.title} onClick={() => {
-                                            if (draft.kind === 'edit') {
-                                                const tab = bookingEditTabs.find((entry) => entry.id === draft.id)
-                                                if (tab) void openBookingEditTab(tab)
-                                            } else onOpenBookingDraft?.(draft.id)
-                                        }}>
-                                            <span className="booking-draft-tab__label">{draft.label}</span>
-                                            {draft.kind === 'edit' && <span className="booking-draft-tab__badge">Bearbeitung</span>}
-                                            {draft.isDetached && <span className="booking-draft-tab__badge">abgedockt</span>}
-                                        </button>
-                                        <button type="button" className="booking-draft-tab__close" aria-label={`${draft.label} schließen`} onClick={() => {
-                                            if (draft.kind === 'edit') closeBookingEditTab(draft.id)
-                                            else onCloseBookingDraft?.(draft.id)
-                                        }}><AppIcon icon={IconX} size="inline" /></button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                        <div className="booking-draft-tabs booking-draft-tabs--pagination" aria-label={bookingTabs.length ? "Offene Buchungstabs" : undefined} aria-hidden={!bookingTabs.length}>
+                            {bookingTabs.map((draft) => (
+                                <div key={draft.id} className={`booking-draft-tab${draft.isActive ? ' booking-draft-tab--active' : ''}${draft.isDetached ? ' booking-draft-tab--detached' : ''}${draft.kind === 'edit' ? ' booking-draft-tab--edit' : ''}${draft.type === 'IN' ? ' booking-draft-tab--type-in' : ''}${draft.type === 'OUT' ? ' booking-draft-tab--type-out' : ''}${draft.type === 'TRANSFER' ? ' booking-draft-tab--type-transfer' : ''}${draft.type === 'INTERNAL' ? ' booking-draft-tab--type-internal' : ''}`}>
+                                    <button type="button" className="booking-draft-tab__open" title={draft.title} onClick={() => {
+                                        if (draft.kind === 'edit') {
+                                            const tab = bookingEditTabs.find((entry) => entry.id === draft.id)
+                                            if (tab) void openBookingEditTab(tab)
+                                        } else onOpenBookingDraft?.(draft.id)
+                                    }}>
+                                        <span className="booking-draft-tab__label">{draft.label}</span>
+                                        {draft.kind === 'edit' && <span className="booking-draft-tab__badge">Bearbeitung</span>}
+                                        {draft.isDetached && <span className="booking-draft-tab__badge">abgedockt</span>}
+                                    </button>
+                                    <button type="button" className="booking-draft-tab__close" aria-label={`${draft.label} schließen`} onClick={() => {
+                                        if (draft.kind === 'edit') closeBookingEditTab(draft.id)
+                                        else onCloseBookingDraft?.(draft.id)
+                                    }}><AppIcon icon={IconX} size="inline" /></button>
+                                </div>
+                            ))}
+                        </div>
                         <div className="pagination-bar__controls">
                             <button className="btn pagination-bar__btn" onClick={() => { activeSetPage(1) }} disabled={activePage <= 1} title="Erste"><AppIcon icon={IconChevronsLeft} size="control" /></button>
                             <button className="btn pagination-bar__btn" onClick={() => { activeSetPage(Math.max(1, activePage - 1)) }} disabled={activePage <= 1} title="Zurück"><AppIcon icon={IconChevronLeft} size="control" /></button>
@@ -1186,6 +1181,9 @@ export default function JournalView({
                         </div>
                     </div>
 
+                    {!stornoPairIds && !activeFilterType && !activeFilterSphere && !activeFilterPrimaryClassificationValueId && !activeFilterTag &&
+                        <OpeningBalanceRows accounts={paymentAccounts} assignmentName={row => row.kind === 'budget' ? budgetNames.get(row.id) : earmarks.find(e => e.id === row.id)?.name} filters={{ from: activeFrom, to: activeTo, paymentAccountId: activeFilterPaymentAccountId,
+                            paymentMethod: activeFilterPM, budgetId: activeFilterBudgetId, earmarkId: activeFilterEarmark, q: activeQ }} />}
                     <JournalTable
                         rows={rows}
                         order={journalOrder}
@@ -1528,9 +1526,8 @@ export default function JournalView({
                                                 <div className="field finance-amount-highlight" style={{ gridColumn: '1 / -1' }}>
                                                     <label>Betrag (Transfer) <span className="req-asterisk" aria-hidden="true">*</span></label>
                                                     <span className="adorn-wrap">
-                                                        <input className="input input-transfer" type="number" step="0.01" value={(editRow as any).grossAmount ?? ''}
-                                                            onChange={(e) => {
-                                                                const v = Number(e.target.value)
+                                                        <MoneyInput className="input input-transfer" value={(editRow as any).grossAmount ?? ''}
+                                                            onValueChange={(v) => {
                                                                 setEditRow({ ...(editRow as any), grossAmount: v } as any)
                                                             }} />
                                                         <span className="adorn-suffix">€</span>
@@ -1565,9 +1562,8 @@ export default function JournalView({
                                                                 <option value="GROSS">Brutto</option>
                                                             </select>
                                                             <span className="adorn-wrap" style={{ flex: 1 }}>
-                                                                <input className="input" type="number" step="0.01" value={(editRow as any).mode === 'GROSS' ? (editRow as any).grossAmount ?? '' : (editRow as any).netAmount ?? ''}
-                                                                    onChange={(e) => {
-                                                                        const v = Number(e.target.value)
+                                                                <MoneyInput className="input" value={(editRow as any).mode === 'GROSS' ? (editRow as any).grossAmount ?? '' : (editRow as any).netAmount ?? ''}
+                                                                    onValueChange={(v) => {
                                                                         if ((editRow as any).mode === 'GROSS') setEditRow({ ...(editRow as any), grossAmount: v } as any)
                                                                         else setEditRow({ ...(editRow as any), netAmount: v } as any)
                                                                     }} />
@@ -1658,15 +1654,12 @@ export default function JournalView({
                                                                             })()}
                                                                         </select>
                                                                         <span className="adorn-wrap" style={{ width: 110 }}>
-                                                                            <input
+                                                                            <MoneyInput
                                                                                 className="input"
-                                                                                type="number"
-                                                                                step="0.01"
-                                                                                min={editRow.type === 'INTERNAL' ? undefined : '0'}
                                                                                 value={ba.amount ?? ''}
-                                                                                onChange={(e) => {
+                                                                                onValueChange={(value) => {
                                                                                     const newBudgets = [...budgetsList]
-                                                                                    newBudgets[idx] = { ...newBudgets[idx], amount: e.target.value ? Number(e.target.value) : 0 }
+                                                                                    newBudgets[idx] = { ...newBudgets[idx], amount: value ?? 0 }
                                                                                     setEditRow({ ...editRow, budgets: newBudgets } as any)
                                                                                 }}
                                                                                 title="Betrag für dieses Budget"
@@ -1762,15 +1755,12 @@ export default function JournalView({
                                                                             ))}
                                                                         </select>
                                                                         <span className="adorn-wrap" style={{ width: 110 }}>
-                                                                            <input
+                                                                            <MoneyInput
                                                                                 className="input"
-                                                                                type="number"
-                                                                                step="0.01"
-                                                                                min={editRow.type === 'INTERNAL' ? undefined : '0'}
                                                                                 value={ea.amount ?? ''}
-                                                                                onChange={(e) => {
+                                                                                onValueChange={(value) => {
                                                                                     const newEarmarks = [...earmarksList]
-                                                                                    newEarmarks[idx] = { ...newEarmarks[idx], amount: e.target.value ? Number(e.target.value) : 0 }
+                                                                                    newEarmarks[idx] = { ...newEarmarks[idx], amount: value ?? 0 }
                                                                                     setEditRow({ ...editRow, earmarksAssigned: newEarmarks } as any)
                                                                                 }}
                                                                                 title="Betrag für diese Zweckbindung"

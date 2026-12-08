@@ -1,4 +1,4 @@
-
+import MoneyInput from '../common/MoneyInput'
 import { IconPlus, IconX } from '@tabler/icons-react'
 import BookingDetailPopover from './BookingDetailPopover'
 
@@ -53,18 +53,15 @@ export default function BookingAssignmentEditor({
               <label>
                 <span>{name(item.id)}</span>
                 <span className="bp-assignment-amount">
-                  <input
+                  <MoneyInput
                     className="input"
-                    type="number"
-                    step="0.01"
-                    min={internal ? undefined : '0.01'}
                     aria-label={`Betrag für ${name(item.id)}`}
                     value={item.amount || ''}
                     disabled={disabled}
-                    onChange={(event) =>
+                    onValueChange={(amount) =>
                       onChange(
                         value.map((entry, i) =>
-                          i === index ? { ...entry, amount: Number(event.target.value) } : entry
+                          i === index ? { ...entry, amount: amount ?? 0 } : entry
                         )
                       )
                     }

@@ -101,6 +101,7 @@ const appLogo: string = new URL('../../build/Icon.ico', import.meta.url).href
 // there prevents a change to the top navigation of one organization from
 // changing every other organization as well.
 const VISIBLE_NAV_ITEMS_SETTING_KEY = 'ui.visibleNavItems'
+const NAV_ORDER_SETTING_KEY = 'ui.navItemOrder'
 const LEGACY_VISIBLE_NAV_ITEMS_MIGRATION_KEY = 'ui.visibleNavItems.migratedToOrganizationSettings'
 
 function TopHeaderOrg({
@@ -513,6 +514,38 @@ function AppInner() {
     [requiredNavItems]
   )
   const [visibleNavItems, setVisibleNavItemsState] = useState<NavKey[]>(defaultVisibleNavItems)
+  const [navOrder, setNavOrder] = useState<NavKey[] | null>(null)
+  const navOrderRequest = useRef(0)
+  const loadNavOrder = useCallback(async () => {
+    const request = ++navOrderRequest.current
+    setNavOrder(null)
+    try {
+      const { value } = await window.api.settings.get<unknown>({ key: NAV_ORDER_SETTING_KEY })
+      if (request === navOrderRequest.current) setNavOrder(Array.isArray(value) ? value : [])
+    } catch {
+      if (request === navOrderRequest.current) setNavOrder([])
+    }
+  }, [])
+  useEffect(() => {
+    void loadNavOrder()
+    const unsubscribe = window.api.organizations.onSwitched(loadNavOrder)
+    return () => { navOrderRequest.current++; unsubscribe() }
+  }, [loadNavOrder])
+  const changeNavOrder = async (keys: NavKey[]) => {
+    const request = ++navOrderRequest.current
+    setNavOrder(keys)
+    try {
+      await window.api.settings.set({ key: NAV_ORDER_SETTING_KEY, value: keys })
+    } catch {
+      if (request !== navOrderRequest.current) return
+      notify('error', 'Die Modulreihenfolge konnte nicht gespeichert werden.')
+      void loadNavOrder()
+    }
+  }
+  const orderedNavigationItems = useMemo(() => {
+    const keys = new Set([...(navOrder ?? []), ...navItems.map(item => item.key)])
+    return Array.from(keys).flatMap(key => navItems.filter(item => item.key === key))
+  }, [navOrder])
 
   useEffect(() => {
     let alive = true
@@ -585,8 +618,8 @@ function AppInner() {
   )
   const visibleNavSet = useMemo(() => new Set(visibleNavItems), [visibleNavItems])
   const visibleNavigationItems = useMemo(
-    () => navItems.filter((item) => visibleNavSet.has(item.key)),
-    [visibleNavSet]
+    () => orderedNavigationItems.filter((item) => visibleNavSet.has(item.key)),
+    [visibleNavSet, orderedNavigationItems]
   )
   useEffect(() => {
     if (visibleNavSet.has(activePage)) return
@@ -1905,7 +1938,8 @@ function AppInner() {
           <div className="app-header__nav no-drag" style={{ WebkitAppRegion: 'no-drag' } as any}>
             {globalSearch(true, () => {})}
             <TopNav
-              availableItems={navItems}
+              availableItems={orderedNavigationItems}
+              onNavOrderChange={navOrder ? changeNavOrder : undefined}
               visibleNavItems={visibleNavItems}
               requiredNavItems={requiredNavItems}
               onVisibleNavItemsChange={setVisibleNavItems}
@@ -1933,7 +1967,8 @@ function AppInner() {
             globalSearch={globalSearch}
             workYearControl={collapsed => <WorkYearWidget collapsed={collapsed} onYearEnd={() => openSettingsTile('yearEnd')} />}
             footerActions={useSidebarActions ? <SidebarBookingActions aiBusy={aiBusy} onNewBooking={triggerBookingEntry} onNewInvoice={openJournalInvoiceScan} onReview={id => void reviewBatchInvoice(id)} notify={notify} paymentAccounts={paymentAccounts} /> : undefined}
-            availableItems={navItems}
+            availableItems={orderedNavigationItems}
+            onNavOrderChange={navOrder ? changeNavOrder : undefined}
             visibleNavItems={visibleNavItems}
             requiredNavItems={requiredNavItems}
             onVisibleNavItemsChange={setVisibleNavItems}

@@ -12,10 +12,10 @@ export function FieldLabel({ htmlFor, icon, required, children }: {
   </label>
 }
 
-export default function MasterDataDialog({ title, subtitle, icon, children, onClose, onSave, busy = false, canSave = true, compact = false, footerHint, saveLabel = 'Speichern' }: {
+export default function MasterDataDialog({ title, subtitle, icon, children, onClose, onSave, busy = false, canSave = true, compact = false, opaque = false, footerHint, saveLabel = 'Speichern' }: {
   title: string; subtitle?: string; icon?: ReactNode; children: ReactNode
   onClose: () => void; onSave: () => void | Promise<void>; busy?: boolean; canSave?: boolean
-  compact?: boolean; footerHint?: ReactNode; saveLabel?: string
+  compact?: boolean; opaque?: boolean; footerHint?: ReactNode; saveLabel?: string
 }) {
   const titleId = useId()
   const formRef = useRef<HTMLFormElement>(null)
@@ -41,7 +41,7 @@ export default function MasterDataDialog({ title, subtitle, icon, children, onCl
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
         }
       }}>
-      <form ref={formRef} className={`modal master-data-dialog${compact ? ' master-data-dialog--compact' : ''}`}
+      <form ref={formRef} data-opaque={opaque || undefined} className={`modal master-data-dialog${compact ? ' master-data-dialog--compact' : ''}`}
         onSubmit={event => { event.preventDefault(); event.stopPropagation(); if (canSave && !busy) void onSave() }}>
         <ModalHeader title={title} titleId={titleId} subtitle={subtitle} icon={icon} onClose={onClose} closeDisabled={busy} closeOnEscape={false} />
         <div className="master-data-dialog__body">{children}</div>

@@ -33,11 +33,10 @@ export function SidebarRecentAssignments({ kind, onSelect }: { kind: SidebarAssi
         setEntries(recent.map(entry => ({ ...entry, loading: true })))
         const enriched = await Promise.all(recent.map(async entry => {
           const plan = Number((kind === 'budget' ? entry.amountPlanned : entry.budget) ?? 0)
-          if (kind !== 'budget' && !(plan > 0)) return entry
           try {
             const remaining = kind === 'budget'
-              ? await window.api.budgets.usage({ budgetId: entry.id, ...workYearRange(activeYear) }).then(usage => financeUsage(plan > 0 ? usage.planned ?? plan : 0, usage.inflow, usage.spent).remaining)
-              : await window.api.bindings.usage({ earmarkId: entry.id }).then(usage => financeUsage(usage.budget ?? plan, usage.allocated, usage.released).remaining)
+              ? await window.api.budgets.usage({ budgetId: entry.id, ...workYearRange(activeYear) }).then(usage => financeUsage(plan > 0 ? usage.planned ?? plan : 0, usage.inflow, usage.spent, usage.opening).remaining)
+              : await window.api.bindings.usage({ earmarkId: entry.id }).then(usage => plan > 0 || usage.opening ? financeUsage(usage.budget ?? plan, usage.allocated, usage.released, usage.opening).remaining : null)
             return { ...entry, remaining: Number.isFinite(remaining) ? remaining : null }
           } catch { return { ...entry, remaining: null } }
         }))
@@ -55,7 +54,7 @@ export function SidebarRecentAssignments({ kind, onSelect }: { kind: SidebarAssi
       const name = entry.name || entry.categoryName || entry.projectName || entry.code || `Budget ${entry.year || ''}`.trim()
       const range = rangeLabel(entry)
       const hasPlan = Number(kind === 'budget' ? entry.amountPlanned : entry.budget) > 0
-      const showBalance = kind === 'budget' || hasPlan
+      const showBalance = kind === 'budget' || hasPlan || entry.remaining != null
       const balance = entry.loading ? '…' : entry.remaining == null ? '—' : euro.format(entry.remaining)
       const balanceLabel = hasPlan ? 'Reststand' : 'Saldo'
       const balanceDescription = !showBalance ? '' : entry.loading ? `${balanceLabel} wird geladen` : entry.remaining == null ? `${balanceLabel} nicht verfügbar` : hasPlan ? `Rest zum Plan: ${balance}` : `Saldo (Einnahmen − Ausgaben): ${balance}`

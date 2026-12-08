@@ -1,3 +1,4 @@
+import { assignedOpening } from './accountOpenings'
 import { assignmentMonthly } from './assignmentMonthly'
 import Database from 'better-sqlite3'
 import { getDb, withTransaction } from '../db/database'
@@ -118,8 +119,9 @@ export function deleteBudget(id: number) {
     const d = getDb()
     d.transaction(() => {
         const referenced = d.prepare(`SELECT 1 FROM vouchers WHERE budget_id = ?
-            UNION ALL SELECT 1 FROM voucher_budgets WHERE budget_id = ? LIMIT 1`).get(id, id)
-        if (referenced) throw new Error('Budget wird in Buchungen verwendet. Bitte archivieren.')
+            UNION ALL SELECT 1 FROM voucher_budgets WHERE budget_id = ?
+            UNION ALL SELECT 1 FROM opening_allocations WHERE budget_id = ? LIMIT 1`).get(id, id, id)
+        if (referenced) throw new Error('Budget wird in Buchungen oder Anfangsbeständen verwendet. Bitte archivieren.')
         d.prepare('DELETE FROM budgets WHERE id=?').run(id)
     })()
     return { id }
@@ -130,12 +132,13 @@ export function budgetUsage(input: { budgetId: number; from?: string; to?: strin
     const monthly = assignmentMonthly('budget', input.budgetId, input)
     const row = monthly.reduce((total, month) => ({ spent: total.spent + month.spent, inflow: total.inflow + month.inflow, count: total.count + month.count, lastDate: month.lastDate }), { spent: 0, inflow: 0, count: 0, lastDate: null as string | null })
 
-        const plannedRow = d.prepare(`SELECT amount_planned as planned, start_date as startDate, end_date as endDate FROM budgets WHERE id=?`).get(input.budgetId) as any
-        const planned = Number(plannedRow?.planned ?? 0) || 0
-        const spent = Number(row.spent || 0) || 0
-        const inflow = Number(row.inflow || 0) || 0
-        const balance = Math.round((inflow - spent) * 100) / 100
-        const remaining = Math.round((planned + inflow - spent) * 100) / 100
+    const opening = assignedOpening('budget', input.budgetId, input.to)
+    const plannedRow = d.prepare(`SELECT amount_planned as planned, start_date as startDate, end_date as endDate FROM budgets WHERE id=?`).get(input.budgetId) as any
+    const planned = Number(plannedRow?.planned ?? 0) || 0
+    const spent = Number(row.spent || 0) || 0
+    const inflow = Number(row.inflow || 0) || 0
+    const balance = Math.round((inflow - spent) * 100) / 100
+    const remaining = Math.round((planned + opening + inflow - spent) * 100) / 100
     // Counts inside/outside relative to budget's own date range
     const startDate = plannedRow?.startDate || null
     const endDate = plannedRow?.endDate || null
@@ -166,5 +169,5 @@ export function budgetUsage(input: { budgetId: number; from?: string; to?: strin
         countInside = Number(insideRow?.c || 0)
         countOutside = Math.max(0, legacyAwareTotalCount - countInside)
     }
-    return { monthly, spent: Math.round(spent * 100) / 100, inflow: Math.round(inflow * 100) / 100, planned, balance, remaining, count: row.count || 0, lastDate: row.lastDate || null, countInside, countOutside, startDate, endDate }
+    return { opening, monthly, spent: Math.round(spent * 100) / 100, inflow: Math.round(inflow * 100) / 100, planned, balance, remaining, count: row.count || 0, lastDate: row.lastDate || null, countInside, countOutside, startDate, endDate }
 }

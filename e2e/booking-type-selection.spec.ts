@@ -251,7 +251,7 @@ test('prefilled drafts require confirmation and retain their values', async ({ p
   await expect(page.locator('.booking-type-fields')).toHaveAttribute('inert', '')
   await page.getByRole('button', { name: 'Ausgabe', exact: true }).click()
   await expect(page.locator('input[type=date]').first()).toHaveValue('2026-09-25')
-  await expect(page.getByRole('spinbutton', { name: 'Brutto-Betrag' })).toHaveValue('75')
+  await expect(page.getByRole('textbox', { name: 'Brutto-Betrag' })).toHaveValue('75')
 })
 
 test('AI drafts open with the suggested income or expense type already selected', async ({ page }) => {
@@ -263,7 +263,7 @@ test('AI drafts open with the suggested income or expense type already selected'
       await expect(page.locator('.booking-type-fields')).not.toHaveAttribute('inert', '')
       await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true')
       await expect(page.locator('input[type=date]').first()).toHaveValue('2026-09-25')
-      await expect(page.getByRole('spinbutton', { name: 'Brutto-Betrag' })).toHaveValue('75')
+      await expect(page.getByRole('textbox', { name: 'Brutto-Betrag' })).toHaveValue('75')
     }
   }
 })
@@ -341,7 +341,7 @@ for (const presentation of ['modal', 'detached']) {
     const save = page.getByRole('button', { name: 'Speichern', exact: true })
     const menu = page.getByRole('button', { name: 'Weitere Speicheraktionen' })
     await expect(page.getByRole('button', { name: 'Abbrechen', exact: true })).toHaveCount(0)
-    await page.getByRole('spinbutton', { name: 'Brutto-Betrag' }).fill('25')
+    await page.getByRole('textbox', { name: 'Brutto-Betrag' }).fill('25')
     await page.locator('#quick-add-date').fill('2026-10-08')
     await expect(save).toBeDisabled()
     await page.getByRole('button', { name: 'Buchungskonto wählen' }).click()
@@ -389,9 +389,9 @@ test('AI bank draft keeps original data beside the editor and highlights matchin
   await expect(panel.locator('[data-bank-source=purpose]')).toHaveClass(/is-highlighted/)
   await expect(panel.locator('[data-bank-source=party]')).toHaveClass(/is-highlighted/)
   await page.mouse.move(0, 0)
-  await page.getByRole('spinbutton', { name: 'Brutto-Betrag', exact: true }).focus()
+  await page.getByRole('textbox', { name: 'Brutto-Betrag', exact: true }).focus()
   await expect(panel.locator('[data-bank-source=amount]')).toHaveClass(/is-highlighted/)
-  await page.getByRole('spinbutton', { name: 'Brutto-Betrag', exact: true }).fill('120')
+  await page.getByRole('textbox', { name: 'Brutto-Betrag', exact: true }).fill('120')
   await expect(panel.locator('[data-bank-source=amount]')).toContainText('118,75')
   await page.screenshot({ path: testInfo.outputPath('bank-source-docked.png') })
   await page.evaluate(() => (window as any).parkDraft())
@@ -761,3 +761,16 @@ for (const kind of ['image', 'pdf']) {
     await expect(preview.locator(kind === 'image' ? 'img' : 'canvas')).toBeVisible()
   })
 }
+
+test('groups euro amounts while typing and preserves cents in the draft', async ({ page }) => {
+  await page.evaluate(() => (window as any).prefill(true))
+  const amount = page.getByRole('textbox', { name: 'Brutto-Betrag' })
+  await amount.fill('')
+  await amount.pressSequentially('500066,75')
+  await expect(amount).toHaveValue('500.066,75')
+  expect(await page.evaluate(() => (window as any).currentQa.grossAmount)).toBe(500066.75)
+  await amount.fill('25.50')
+  await expect(amount).toHaveValue('25,50')
+  await amount.fill('1.234.567,20')
+  expect(await page.evaluate(() => (window as any).currentQa.grossAmount)).toBe(1234567.2)
+})

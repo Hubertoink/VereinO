@@ -730,7 +730,7 @@ test('presents the optimized booking workflow', async () => {
   const attachmentIsBelow = commentBounds.attachmentTop >= commentBounds.detailsBottom - 1
   expect(cardsAreSideBySide || attachmentIsBelow).toBe(true)
 
-  const amountInput = dialog.locator('input[type="number"]').first()
+  const amountInput = dialog.locator('.amount-input, .input-transfer').first()
   await expect(amountInput).toHaveValue('')
   await expect(amountInput).toHaveClass(/amount-input|input-transfer/)
   expect(await amountInput.evaluate((input) => getComputedStyle(input).appearance)).toBe('textfield')
@@ -859,7 +859,10 @@ test('parks a compact booking flyout in a tab and restores all entered content',
   await bookingTabsSwitch.check()
   await expect(bookingTabsSwitch).toBeChecked()
 
+  await page.getByRole('group', { name: 'Buchungsansicht', exact: true }).getByRole('button', { name: 'Buchungen (klassisch)', exact: true }).click()
   await page.getByLabel('Buchungen', { exact: true }).click()
+  const bar = page.locator('.journal-table-card .pagination-bar')
+  const barHeight = (await bar.boundingBox())!.height
   await page.locator('.fab-buchung').click()
 
   const flyout = page.locator('.compact-booking-flyout')
@@ -867,7 +870,7 @@ test('parks a compact booking flyout in a tab and restores all entered content',
   await expect(flyout.getByRole('button', { name: 'Buchungsreiter wechseln' })).toBeVisible()
   await flyout.getByRole('button', { name: 'Einnahme', exact: true }).click()
   await flyout.getByPlaceholder('Was wurde gebucht?').fill('Geparkter Reiter-Test')
-  await flyout.getByRole('spinbutton', { name: 'Brutto-Betrag' }).fill('47.50')
+  await flyout.getByRole('textbox', { name: 'Brutto-Betrag' }).fill('47.50')
   await page.locator('body').dispatchEvent('mousedown')
   await expect(page.getByRole('listbox')).toHaveCount(0)
   await flyout.getByRole('button', { name: '+ Kommentar', exact: true }).click()
@@ -876,6 +879,7 @@ test('parks a compact booking flyout in a tab and restores all entered content',
   const draftTabs = page.getByLabel('Offene Buchungstabs')
   const draftTab = draftTabs.locator('.booking-draft-tab').filter({ hasText: 'Geparkter Reiter-Test' })
   await expect(draftTab).toBeVisible()
+  expect((await bar.boundingBox())!.height).toBe(barHeight)
   await expect(draftTab).toHaveClass(/booking-draft-tab--active/)
   await page.screenshot({ path: 'test-results/compact-booking-flyout-tabs.png', fullPage: true })
 
@@ -890,14 +894,14 @@ test('parks a compact booking flyout in a tab and restores all entered content',
   await expect(flyout.locator('.booking-type-fields')).toHaveAttribute('inert', '')
   await flyout.getByRole('button', { name: 'Einnahme', exact: true }).click()
   await expect(flyout.getByPlaceholder('Was wurde gebucht?')).toHaveValue('')
-  await expect(flyout.getByRole('spinbutton', { name: 'Brutto-Betrag' })).toHaveValue('')
+  await expect(flyout.getByRole('textbox', { name: 'Brutto-Betrag' })).toHaveValue('')
 
   await flyoutTabSwitcher.click()
   await page.getByRole('option', { name: /Geparkter Reiter-Test/ }).click()
   await expect(draftTab).toHaveClass(/booking-draft-tab--active/)
   await expect(secondDraftTab).not.toHaveClass(/booking-draft-tab--active/)
   await expect(flyout.getByPlaceholder('Was wurde gebucht?')).toHaveValue('Geparkter Reiter-Test')
-  await expect(flyout.getByRole('spinbutton', { name: 'Brutto-Betrag' })).toHaveValue('47.5')
+  await expect(flyout.getByRole('textbox', { name: 'Brutto-Betrag' })).toHaveValue('47,5')
   await expect(flyout.getByRole('textbox', { name: 'Kommentar zur Buchung' })).toHaveValue(
     'Dieser optionale Inhalt bleibt erhalten.'
   )
@@ -909,7 +913,7 @@ test('parks a compact booking flyout in a tab and restores all entered content',
   await draftTab.locator('.booking-draft-tab__open').click()
   await expect(flyout).toBeVisible()
   await expect(flyout.getByPlaceholder('Was wurde gebucht?')).toHaveValue('Geparkter Reiter-Test')
-  await expect(flyout.getByRole('spinbutton', { name: 'Brutto-Betrag' })).toHaveValue('47.5')
+  await expect(flyout.getByRole('textbox', { name: 'Brutto-Betrag' })).toHaveValue('47,5')
   await expect(flyout.getByRole('textbox', { name: 'Kommentar zur Buchung' })).toHaveValue(
     'Dieser optionale Inhalt bleibt erhalten.'
   )
@@ -957,7 +961,7 @@ test('saves a compact booking exactly once and keeps optional fields progressive
   await page.locator('body').dispatchEvent('mousedown')
   await expect(page.getByRole('listbox')).toHaveCount(0)
   await flyout.getByLabel('Datum der Buchung').fill('2026-09-09')
-  await flyout.getByRole('spinbutton', { name: 'Brutto-Betrag' }).fill('23.45')
+  await flyout.getByRole('textbox', { name: 'Brutto-Betrag' }).fill('23.45')
   await flyout.getByPlaceholder('Was wurde gebucht?').fill('Kompakt gespeichert')
   await page.locator('body').dispatchEvent('mousedown')
   await expect(page.getByRole('listbox')).toHaveCount(0)
@@ -1102,7 +1106,7 @@ test('distributes untouched budget amounts evenly and preserves manual values', 
 
   const dialog = page.locator('.quick-add-modal')
   await dialog.getByRole('button', { name: 'Einnahme', exact: true }).click()
-  await dialog.locator('input[type="number"]').first().fill('100')
+  await dialog.locator('.amount-input, .input-transfer').first().fill('100')
   const addBudget = dialog.getByTitle('Weiteres Budget hinzufügen')
   await addBudget.click()
   await addBudget.click()
@@ -1114,9 +1118,9 @@ test('distributes untouched budget amounts evenly and preserves manual values', 
 
   await addBudget.click()
   await expect(budgetAmounts).toHaveCount(3)
-  await expect(budgetAmounts.nth(0)).toHaveValue('33.34')
-  await expect(budgetAmounts.nth(1)).toHaveValue('33.33')
-  await expect(budgetAmounts.nth(2)).toHaveValue('33.33')
+  await expect(budgetAmounts.nth(0)).toHaveValue('33,34')
+  await expect(budgetAmounts.nth(1)).toHaveValue('33,33')
+  await expect(budgetAmounts.nth(2)).toHaveValue('33,33')
   await expect(dialog.getByText(/automatisch gleichmäßig verteilt/i)).toBeVisible()
   await page.screenshot({ path: 'test-results/quick-add-budget-distribution.png', fullPage: true })
 
@@ -1124,8 +1128,8 @@ test('distributes untouched budget amounts evenly and preserves manual values', 
   await addBudget.click()
   await expect(budgetAmounts).toHaveCount(4)
   await expect(budgetAmounts.nth(0)).toHaveValue('40')
-  await expect(budgetAmounts.nth(1)).toHaveValue('33.33')
-  await expect(budgetAmounts.nth(2)).toHaveValue('33.33')
+  await expect(budgetAmounts.nth(1)).toHaveValue('33,33')
+  await expect(budgetAmounts.nth(2)).toHaveValue('33,33')
   await expect(budgetAmounts.nth(3)).toHaveValue('0')
 
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).click()
@@ -1322,7 +1326,7 @@ test('Buchungen Plus shares draft tabs and the expanded editor with detached win
   const modal = page.locator('.quick-add-modal')
   await modal.getByRole('button', { name: 'Einnahme', exact: true }).click()
   await modal.locator('#quick-add-description').fill('Entwurf Plus und Journal')
-  await modal.getByRole('spinbutton', { name: 'Brutto-Betrag', exact: true }).fill('47.50')
+  await modal.getByRole('textbox', { name: 'Brutto-Betrag', exact: true }).fill('47.50')
   await expect(modal.locator('.booking-overview-amount')).toContainText('47,50')
   await modal.locator('.quick-add-form').evaluate(el => { el.scrollTop = 0 })
   const overview = await modal.locator('.booking-ai-summary').boundingBox()
@@ -1335,7 +1339,7 @@ test('Buchungen Plus shares draft tabs and the expanded editor with detached win
   await expect(tab).toBeVisible()
   await tab.locator('.booking-draft-tab__open').click()
   await expect(modal.locator('#quick-add-description')).toHaveValue('Entwurf Plus und Journal')
-  await expect(modal.getByRole('spinbutton', { name: 'Brutto-Betrag', exact: true })).toHaveValue('47.5')
+  await expect(modal.getByRole('textbox', { name: 'Brutto-Betrag', exact: true })).toHaveValue('47,5')
   const detachedPromise = electronApp.waitForEvent('window')
   await modal.getByRole('button', { name: 'In eigenes Fenster abdocken' }).click()
   const detached = await detachedPromise
@@ -1428,14 +1432,14 @@ test('Buchungen Plus protects booking data and edits metadata in the inspector',
   await editor.getByRole('button', { name: 'Budget zuordnen', exact: true }).click()
   const budget = page.getByRole('dialog', { name: 'Budget zuordnen', exact: true })
   await budget.getByRole('button', { name: 'Metadatenbudget', exact: true }).click()
-  await budget.getByRole('spinbutton').fill('80')
+  await budget.getByRole('textbox').fill('80')
   await expect(editor.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled()
-  await budget.getByRole('spinbutton').fill('50')
+  await budget.getByRole('textbox').fill('50')
   await page.keyboard.press('Escape')
   await editor.getByRole('button', { name: 'Zweckbindung zuordnen', exact: true }).click()
   const earmark = page.getByRole('dialog', { name: 'Zweckbindung zuordnen', exact: true })
   await earmark.getByRole('button', { name: 'META · Metadatenzweck', exact: true }).click()
-  await earmark.getByRole('spinbutton').fill('25')
+  await earmark.getByRole('textbox').fill('25')
   await page.keyboard.press('Escape')
   await page.screenshot({ path: 'test-results/bookings-plus-metadata-editor.png', animations: 'disabled' })
   await editor.getByRole('button', { name: 'Speichern', exact: true }).click()
@@ -1456,7 +1460,7 @@ test('Buchungen Plus protects booking data and edits metadata in the inspector',
   await editor.locator('#bp-meta-note').fill('Nicht speichern')
   await editor.getByRole('button', { name: 'Budget zuordnen', exact: true }).click()
   await budget.getByRole('button', { name: 'Budget Metadatenbudget entfernen', exact: true }).click()
-  await expect(budget.getByRole('spinbutton')).toHaveCount(0)
+  await expect(budget.getByRole('textbox')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   await editor.getByRole('button', { name: 'Abbrechen', exact: true }).click()
@@ -1562,7 +1566,9 @@ test('Dashboard Plus shows real monthly balances and a responsive five-card over
   await assignmentSwitch.getByRole('button', { name: 'Zweckbindungen', exact: true }).click()
   const bindings = dashboard.getByRole('region', { name: 'Entwicklung der Zweckbindungen', exact: true })
   const bindingRow = bindings.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /Jugendförderung/ }) })
-  await expect(bindingRow.locator('[data-label="Nettoverbrauch"] strong')).toHaveText('200,00 €')
+  await expect(bindingRow.locator('[data-label="Zugewiesene Mittel"]')).toHaveText('1.100,00 €')
+  await expect(bindingRow.locator('[data-label="Verwendet"] strong')).toHaveText('300,00 €')
+  await expect(bindingRow.locator('[data-label="Verfügbar"]')).toHaveText('800,00 €')
   await bindingRow.getByRole('button', { name: 'Jugendförderung: Details anzeigen' }).click()
   const facts = bindings.locator('.finance-facts')
   await expect(facts.locator('div').filter({ hasText: 'Einnahmen / Zuflüsse' }).locator('dd')).toHaveText('100,00 €')
@@ -2164,4 +2170,102 @@ test('global search distinguishes members, bookings and unpaid invoices and open
   await expect(search.locator('.global-search-member, .global-search-booking')).toHaveCount(0)
   await search.locator('.global-search-invoice').click()
   await expect(page.getByRole('dialog', { name: 'Rechnungsdetails' })).toContainText('R-817')
+})
+
+test('reorders navigation modules by drag and arrows and restores their positions after reload', async () => {
+  const sidebar = page.getByRole('navigation', { name: 'Seitenleiste' })
+  const menu = page.getByRole('dialog', { name: 'Module anzeigen' })
+  const openMenu = () => sidebar.getByRole('button', { name: 'Dashboard', exact: true }).click({ button: 'right' })
+  const label = (name: string) => menu.getByRole('checkbox', { name: name + ' in Navigation anzeigen', exact: true })
+  await openMenu()
+  await menu.getByRole('button', { name: 'Buchungen nach oben verschieben', exact: true }).click()
+  await expect(sidebar.locator('[data-shortcut-nav]').first()).toHaveAttribute('data-shortcut-nav', 'Buchungen')
+  await expect(label('Buchungen')).toBeDisabled()
+  await label('Reports').locator('..').dragTo(label('Buchungen').locator('..'))
+  await expect(sidebar.locator('[data-shortcut-nav]').first()).toHaveAttribute('data-shortcut-nav', 'Reports')
+  await label('Reports').uncheck()
+  await expect(sidebar.locator('[data-shortcut-nav]').first()).toHaveAttribute('data-shortcut-nav', 'Buchungen')
+  await page.reload()
+  await openMenu()
+  await expect(menu.getByRole('checkbox').first()).toHaveAccessibleName('Reports in Navigation anzeigen')
+  await label('Reports').check()
+  await expect(sidebar.locator('[data-shortcut-nav]').first()).toHaveAttribute('data-shortcut-nav', 'Reports')
+  await page.evaluate(() => localStorage.setItem('ui.navLayout', 'top'))
+  await page.reload()
+  await expect(page.locator('.top-nav [data-shortcut-nav]').first()).toHaveAttribute('data-shortcut-nav', 'Reports')
+})
+
+test('edits opening allocations in both journals without booking turnover', async () => {
+  const account = await page.evaluate(async () => {
+    const account = (await window.api.paymentAccounts.list()).rows[0]
+    const date = new Date().getFullYear() + '-01-01'
+    await window.api.bindings.upsert({ code: 'JUG', name: 'Jugendcamp' })
+    await window.api.paymentAccounts.upsert({ id: account.id, name: account.name, kind: account.kind, color: '#298c75' })
+    const bank = await window.api.paymentAccounts.upsert({ name: 'Zweitkonto', kind: 'BANK' })
+    await window.api.paymentAccounts.setOpenings([
+      { accountId: account.id, previous: null, opening: { date, amountCents: 120000 } },
+      { accountId: bank.id, previous: null, opening: { date, amountCents: -15000 } }
+    ])
+    return account
+  })
+  for (const [view, amount] of [['Buchungen (klassisch)', '750'], ['Buchungen Plus', '600']] as const) {
+    await chooseBookingView(view)
+    const overview = page.locator('.journal-openings')
+    const summary = overview.locator('summary')
+    await expect(summary).toContainText('Anfangsbestände (2)')
+    await expect(summary).toContainText('Zweitkonto')
+    await expect(summary).toContainText('1.050,00 €')
+    const open = page.getByRole('button', { name: `Zuordnungen für ${account.name} bearbeiten` })
+    await expect(open).toBeHidden()
+    await summary.focus()
+    await page.keyboard.press('Enter')
+    const accountRow = overview.getByRole('listitem').filter({ has: open })
+    await expect(accountRow.locator(':scope > svg')).toHaveCSS('stroke', 'rgb(41, 140, 117)')
+    await open.click()
+    const editor = page.getByRole('dialog', { name: 'Anfangsbestand zuordnen' })
+    await page.evaluate(() => document.documentElement.dataset.glassModals = 'true')
+    await expect(editor.locator('form')).toHaveCSS('backdrop-filter', 'none')
+    const surface = await editor.locator('header').evaluate(el => getComputedStyle(el).backgroundColor)
+    await expect(editor.locator('form')).toHaveCSS('background-color', surface)
+    await expect(editor.getByRole('definition').first()).toHaveText('1.200,00 €')
+    await expect(editor.locator('time')).toHaveText('01.01.' + new Date().getFullYear())
+    await expect(editor.locator('input[type=date], input[readonly]')).toHaveCount(0)
+    if (view === 'Buchungen (klassisch)') {
+      await editor.getByRole('button', { name: 'Zweckbindung hinzufügen' }).click()
+      await editor.getByLabel('Zweckbindung 1', { exact: true }).selectOption({ label: 'JUG · Jugendcamp' })
+    } else await expect(editor.getByLabel('Zweckbindungsbetrag 1')).toHaveValue('750')
+    await editor.getByLabel('Zweckbindungsbetrag 1').fill(amount)
+    await editor.getByRole('button', { name: 'Speichern' }).click()
+    await expect(editor).toHaveCount(0)
+    await expect(accountRow).toContainText(`Zweckbindung Jugendcamp · ${amount},00 €`)
+    await summary.click()
+    await expect(open).toBeHidden()
+    const snapshot = await page.evaluate(async id => ({
+      account: (await window.api.paymentAccounts.list()).rows.find(a => a.id === id),
+      count: (await window.api.vouchers.list({ paymentAccountId: id })).total
+    }), account.id)
+    expect(snapshot.count).toBe(0)
+    expect(snapshot.account?.openingCents).toBe(120000)
+    expect(snapshot.account?.openingAllocations?.[0]?.amountCents).toBe(Number(amount) * 100)
+  }
+  await page.getByRole('button', { name: 'Zweckbindungen', exact: true }).click()
+  const earmark = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /Jugendcamp/ }) })
+  await expect(earmark.locator('[data-label="Zugewiesene Mittel"]')).toHaveText('600,00 €')
+  await expect(earmark.locator('[data-label="Verfügbar"]')).toHaveText('600,00 €')
+  await expect(earmark.locator('[data-label="Verwendet"]')).toHaveText('0,00 €')
+  await expect(earmark.locator('[data-label="Monatsverlauf"]')).toContainText('Keine Buchungen')
+  await page.evaluate(async ({ id, kind }) => {
+    const binding = (await window.api.bindings.list({})).rows.find(row => row.code === 'JUG')!
+    for (const [type, grossAmount] of [['IN', 500], ['OUT', 300]] as const) {
+      await window.api.vouchers.create({ date: new Date().toISOString().slice(0, 10), type, sphere: 'IDEELL',
+        description: 'Jugendcamp', paymentAccountId: id, paymentMethod: kind === 'CASH' ? 'BAR' : 'BANK',
+        grossAmount, vatRate: 0, earmarks: [{ earmarkId: binding.id, amount: grossAmount }] })
+    }
+    window.api.app.notifyDataChanged(['vouchers'])
+  }, account)
+  await expect(earmark.locator('[data-label="Zugewiesene Mittel"]')).toHaveText('1.100,00 €')
+  await expect(earmark.locator('[data-label="Verwendet"]')).toHaveText('300,00 €')
+  await expect(earmark.locator('[data-label="Verfügbar"]')).toHaveText('800,00 €')
+  await earmark.getByRole('button', { name: 'Jugendcamp: Details anzeigen' }).click()
+  await expect(page.getByRole('table', { name: /Monatswerte/ }).getByRole('cell')).toHaveText(['500,00 €', '300,00 €', '200,00 €'])
 })
