@@ -7,6 +7,16 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.4.0] - 2026-12-09
+
+### Hinzugefügt
+
+- Der Excel-Export des Buchungsjournals enthält ein eigenes Blatt „Anfangsbestände“. Im PDF stehen die Anfangsbestände vor der Belegtabelle. Beide zeigen je Konto den Stichtag, den Betrag und die Teilbeträge für Zweckbindungen und Budgets. Die Anfangsbestände erscheinen ab ihrem Stichtag auch in späteren Zeiträumen. Die Buchungssummen werden weiterhin aus den Buchungen berechnet.
+
+### Geändert
+
+- In Buchungen Klassik und Plus stehen die Anfangsbestände als kompakte Kachel bei den Kennzahlen. Ein Klick öffnet die Aufteilung nach Konten und Zuordnungen.
+
 ## [6.3.0] - 2026-12-09
 
 ### Geändert

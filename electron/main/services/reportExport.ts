@@ -1,4 +1,5 @@
 import { niceStep } from '../../../shared/chartScale'
+import { journalOpeningBalances } from './journalOpeningBalances'
 import { writeReportPdf } from './reportPdf'
 import { escapeReportHtml as esc, voucherDescriptionHtml } from './reportHtml'
 import path from 'node:path'
@@ -30,6 +31,9 @@ export async function exportReport(payload: unknown) {
     sortBy: (parsed as any).sortBy || 'date'
   })
 
+  const openings = parsed.type === 'JOURNAL' && parsed.format !== 'CSV' ? journalOpeningBalances(filters) : []
+  const openingTotal = openings.reduce((sum, account) => sum + account.cents, 0) / 100
+  const openingMoney = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
   const stamp = createExportStamp()
   const baseDir = await ensureExportsDir()
 
@@ -466,6 +470,11 @@ ${reportAnalyticsCss}
 
   ${renderReportAnalytics(reportMonths, true, { from: parsed.from, to: parsed.to })}
 
+  ${openings.length ? `<section class="table-box" style="margin-top:16px">
+    <h2>Anfangsbestände</h2><table><thead><tr><th>Konto</th><th>Stichtag</th><th class="right">Anfangsbestand</th><th>Zuordnungen</th></tr></thead><tbody>
+    ${openings.map(a => `<tr><td>${esc(a.name)}</td><td class="nowrap">${esc(a.date.split('-').reverse().join('.'))}</td><td class="right nowrap">${openingMoney.format(a.cents / 100)}</td><td>${a.allocations.map(r => `${r.kind} · ${esc(r.name)} · ${openingMoney.format(r.cents / 100)}`).join('<br>') || '—'}</td></tr>`).join('')}
+    <tr><th colspan="2">Gesamt</th><th class="right nowrap">${openingMoney.format(openingTotal)}</th><td></td></tr></tbody></table></section>` : ''}
+
   <div class="card table-box" style="margin-top:16px;">
       <div class="title">Belege (Tabelle)</div>
       <table>
@@ -560,6 +569,24 @@ ${reportAnalyticsCss}
       // Positive green, negative red, zero default
       col.numFmt = '[Green]#,##0.00" \u20AC";[Red]-#,##0.00" \u20AC";#,##0.00" \u20AC"'
       col.alignment = { horizontal: 'right' }
+    }
+
+    if (openings.length) {
+      const sheet = wb.addWorksheet('Anfangsbestände')
+      sheet.columns = [
+        { header: 'Konto', width: 30 }, { header: 'Stichtag', width: 15 },
+        { header: 'Anfangsbestand', width: 20 }, { header: 'Zuordnung', width: 18 },
+        { header: 'Name', width: 40 }, { header: 'Teilbetrag', width: 18 }
+      ]
+      sheet.getRow(1).font = { bold: true }
+      for (const a of openings) {
+        sheet.addRow([a.name, new Date(a.date + 'T00:00:00Z'), a.cents / 100])
+        for (const r of a.allocations) sheet.addRow([a.name, null, null, r.kind, r.name, r.cents / 100])
+      }
+      sheet.addRow(['Gesamt', null, openingTotal]).font = { bold: true }
+      sheet.getColumn(2).numFmt = 'dd.mm.yyyy'
+      for (const index of [3, 6]) sheet.getColumn(index).numFmt = '#,##0.00" €"'
+      sheet.views = [{ state: 'frozen', ySplit: 1 }]
     }
 
     await wb.xlsx.writeFile(filePath)

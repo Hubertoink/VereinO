@@ -879,6 +879,9 @@ export default function JournalView({
                     onChange={value => { activeSetQ(value); activeSetPage(1) }} label="Suche"
                     placeholder="Suche (#ID, Text, Datum z. B. Juni, Juni 2026 oder 26.06.2026 …)" />
 
+                    {!stornoPairIds && !activeFilterType && !activeFilterSphere && !activeFilterPrimaryClassificationValueId && !activeFilterTag &&
+                        <OpeningBalanceRows accounts={paymentAccounts} assignmentName={row => row.kind === 'budget' ? budgetNames.get(row.id) : earmarks.find(e => e.id === row.id)?.name} filters={{ from: activeFrom, to: activeTo, paymentAccountId: activeFilterPaymentAccountId,
+                            paymentMethod: activeFilterPM, budgetId: activeFilterBudgetId, earmarkId: activeFilterEarmark, q: activeQ }} />}
                 {/* Active filter chips stay beside the search field to keep the toolbar compact. */}
                 {chips.length > 0 && (
                     <div className="journal-filter-chips">
@@ -1181,9 +1184,6 @@ export default function JournalView({
                         </div>
                     </div>
 
-                    {!stornoPairIds && !activeFilterType && !activeFilterSphere && !activeFilterPrimaryClassificationValueId && !activeFilterTag &&
-                        <OpeningBalanceRows accounts={paymentAccounts} assignmentName={row => row.kind === 'budget' ? budgetNames.get(row.id) : earmarks.find(e => e.id === row.id)?.name} filters={{ from: activeFrom, to: activeTo, paymentAccountId: activeFilterPaymentAccountId,
-                            paymentMethod: activeFilterPM, budgetId: activeFilterBudgetId, earmarkId: activeFilterEarmark, q: activeQ }} />}
                     <JournalTable
                         rows={rows}
                         order={journalOrder}

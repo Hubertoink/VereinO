@@ -3,6 +3,7 @@ import fsp from 'node:fs/promises'
 import { BrowserWindow } from 'electron'
 
 jest.mock('electron', () => ({ BrowserWindow: jest.fn() }))
+jest.mock('../../electron/main/services/journalOpeningBalances', () => ({ journalOpeningBalances: () => [] }))
 jest.mock('node:fs/promises', () => ({ writeFile: jest.fn() }))
 jest.mock('../../electron/main/repositories/vouchers', () => ({
   listReportVouchers: jest.fn(), listVouchersAdvanced: jest.fn(), summarizeVouchers: jest.fn(), monthlyVouchers: jest.fn()

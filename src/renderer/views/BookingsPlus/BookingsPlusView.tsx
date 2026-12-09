@@ -515,6 +515,8 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
                         <button type="button" className="btn ghost" aria-label="Nächster Monat" disabled={!!activeYear && month >= `${activeYear}-12`} onClick={() => navigateMonth(1)}><IconChevronRight size={16} /></button>
                     </div>
                     <BookingDetailPopover label="Buchungsfilter" trigger={<><IconFilter size={16} /><span>Filter</span>{activeFilterCount > 0 && <span className="bp-filter-count">{activeFilterCount}</span>}</>} triggerClassName="bp-filter-trigger" panelClassName="bp-filters-popover">{filterContent}</BookingDetailPopover>
+            {!invalidRange && !error && summary?.openingFilters &&
+                        <OpeningBalanceRows accounts={paymentAccounts} filters={summary.openingFilters} assignmentName={row => row.kind === 'budget' ? budgets.find(b => b.id === row.id)?.label : earmarks.find(e => e.id === row.id)?.name} />}
                 </div>
                 {showCreationActions && <div className="bp-invoice-tools"><button className="btn primary bp-new" onClick={onNewBooking}><IconPlus size={19} />Neue Buchung</button><InvoiceBatchControl variant="inline" onNewInvoice={onNewInvoice} onReview={onReviewInvoice} notify={batchNotify} paymentAccounts={paymentAccounts} /></div>}
             </div>
@@ -523,8 +525,6 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
                 const color = activeFilterColors[key]
                 return <button type="button" key={key} style={color ? { background: color, borderColor: color, color: getContrastTextColor(color) } : undefined} aria-label={`${activeFilterLabels[key] || filters[key]}: Filter entfernen`} onClick={() => update(key, '')}>{key === 'account' && activePaymentAccount && paymentFilterIcon(activePaymentAccount, true)}{activeFilterLabels[key] || filters[key]} <span aria-hidden="true">×</span></button>
             })}</div>
-            {!invalidRange && !error && summary?.openingFilters &&
-                        <OpeningBalanceRows accounts={paymentAccounts} filters={summary.openingFilters} assignmentName={row => row.kind === 'budget' ? budgets.find(b => b.id === row.id)?.label : earmarks.find(e => e.id === row.id)?.name} />}
             <div className="bp-main-columns">
                 <section className="bp-panel bp-list" aria-label="Buchungsliste" aria-busy={loading}>
                     {similarTo && <section className="bp-similar"><div className="bp-section-heading"><h3>Ähnliche Buchungen</h3><button className="btn ghost" aria-label="Ähnliche Buchungen schließen" onClick={() => setSimilarTo(null)}><IconX size={16} /></button></div><p className="bp-dim">Bis zu 5 Treffer · gleiche Art · Suche nach „{similarQuery(similarTo)}“ · alle Zeiträume</p>{similarLoading ? <p role="status">Suche läuft …</p> : similarError ? <p role="alert">{similarError}</p> : !similarRows.length ? <p>Keine ähnlichen Buchungen gefunden.</p> : similarRows.map(row => <button className="btn" key={row.id} onClick={() => selectRow(row)}><span>{row.description || row.voucherNo}<small>{prettyDate(row.date)}</small></span><strong>{signedMoney.format(signedAmount(row))}</strong></button>)}</section>}

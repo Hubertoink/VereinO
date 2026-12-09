@@ -1,4 +1,9 @@
 import type Database from 'better-sqlite3'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import ExcelJS from 'exceljs'
+import { ensureExportsDir } from '../../electron/main/services/exportPaths'
 import { openTestLedger } from './fixtures/ledgerDatabase'
 import { cashBalance, createVoucher, dailyVouchers, monthlyVouchers, reverseVoucher, summarizeVouchers } from '../../electron/main/repositories/vouchers'
 import { budgetUsage } from '../../electron/main/repositories/budgets'
@@ -8,7 +13,7 @@ import { exportReport } from '../../electron/main/services/reportExport'
 import { writeReportPdf } from '../../electron/main/services/reportPdf'
 
 jest.mock('../../electron/main/services/reportPdf', () => ({ writeReportPdf: jest.fn() }))
-jest.mock('../../electron/main/services/exportPaths', () => ({ createExportStamp: () => 'test', ensureExportsDir: async () => '.' }))
+jest.mock('../../electron/main/services/exportPaths', () => ({ createExportStamp: () => 'test', ensureExportsDir: jest.fn(async () => '.') }))
 
 jest.mock('../../electron/main/db/database', () => ({ getDb: jest.fn(), withTransaction: jest.fn() }))
 
@@ -136,6 +141,34 @@ it('includes the actual source document when a transfer contributes income to an
   expect(html).toContain('Einnahmen (Brutto)</div><div class="value">30.00 €')
   expect(html.includes(voucherNo)).toBe(true)
   expect(html).toContain('Insgesamt 1 Beleg(e)')
+})
+
+it('exports effective account openings and their allocations separately from journal turnover', async () => {
+  db.prepare('INSERT INTO payment_account_openings(account_id,effective_date,amount_cents) VALUES (?,?,?)').run(savings, '2024-01-01', 120000)
+  db.prepare('INSERT INTO opening_allocations(account_id,earmark_id,amount_cents) VALUES (?,?,?)').run(savings, 41, 60000)
+  db.prepare('INSERT INTO opening_allocations(account_id,budget_id,amount_cents) VALUES (?,?,?)').run(savings, 31, 40000)
+  const report = { type: 'JOURNAL', from: date, to: date }
+  await exportReport({ ...report, format: 'PDF' })
+  const html = jest.mocked(writeReportPdf).mock.calls.at(-1)![0].html
+  expect(html).toContain('<h2>Anfangsbestände</h2>')
+  expect(html).toContain('Zweckbindung · A · Spenden')
+  expect(html).toContain('Budget · 2024 · Jugend')
+  expect(html).toContain('Insgesamt 0 Beleg(e)')
+  expect(html).toContain('Einnahmen (Brutto)</div><div class="value">0.00 €')
+  await exportReport({ ...report, from: '2023-12-01', to: '2023-12-31', format: 'PDF' })
+  expect(jest.mocked(writeReportPdf).mock.calls.at(-1)![0].html).not.toContain('<h2>Anfangsbestände</h2>')
+  const dir = await mkdtemp(path.join(tmpdir(), 'vereino-journal-'))
+  try {
+    jest.mocked(ensureExportsDir).mockResolvedValueOnce(dir)
+    const { filePath } = await exportReport({ ...report, format: 'XLSX' })
+    const book = new ExcelJS.Workbook()
+    await book.xlsx.readFile(filePath)
+    const sheet = book.getWorksheet('Anfangsbestände')!
+    expect(sheet.getCell('C2').value).toBe(1200)
+    expect(sheet.getCell('B2').value).toEqual(new Date('2024-01-01T00:00:00Z'))
+    expect([sheet.getCell('F3').value, sheet.getCell('F4').value]).toEqual([600, 400])
+    expect(book.getWorksheet('Export')!.rowCount).toBe(5)
+  } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
 it('reconciles 120 mixed bookings and their reversals against independent integer-cent accounts', () => {

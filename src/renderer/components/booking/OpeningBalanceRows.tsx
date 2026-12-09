@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentProps } from 'react'
 import { IconBrandPaypal, IconBuildingBank, IconCash, IconChevronDown, IconCreditCard, IconPencil, IconStack2, IconWallet } from '@tabler/icons-react'
 import { cleanIpcErrorMessage } from '../../../../shared/ipcError'
 import { sameOpening, type OpeningAllocation } from '../../../../shared/accountOpening'
 import { openingAllocationLabel, openingDraft, openingLabel, parseOpening, type OpeningDraft } from '../../utils/accountOpening'
 import { OpeningAllocations } from '../common/AccountOpeningFields'
+import CompactPopover from '../CompactPopover'
 import MasterDataDialog from '../common/MasterDataDialog'
 
 type Account = { id: number; name: string; kind?: string | null; color?: string | null; openingDate?: string | null; openingCents?: number | null; openingAllocations?: OpeningAllocation[] }
@@ -24,10 +25,11 @@ type Filters = { from?: string; to?: string; paymentAccountId?: number | null; p
 export default function OpeningBalanceRows({ accounts, filters, assignmentName }: {
   accounts: Account[]; filters: Filters; assignmentName: (row: OpeningAllocation) => string | undefined
 }) {
+  const [anchor, setAnchor] = useState<ComponentProps<typeof CompactPopover>['anchor'] | null>(null)
   const [edit, setEdit] = useState<{ account: AccountWithOpening; draft: OpeningDraft } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => window.api.organizations?.onSwitched?.(() => setEdit(null)), [])
+  useEffect(() => window.api.organizations?.onSwitched?.(() => { setEdit(null); setAnchor(null) }), [])
   const query = filters.q?.trim().toLocaleLowerCase('de')
   const visible = accounts.filter((account): account is AccountWithOpening => {
     const date = account.openingDate
@@ -39,9 +41,6 @@ export default function OpeningBalanceRows({ accounts, filters, assignmentName }
     return !query || (account.name + ' ' + openingLabel(account)).toLocaleLowerCase('de').includes(query)
   })
   const total = visible.reduce((sum, account) => sum + account.openingCents, 0)
-  const dates = [...new Set(visible.map(account => account.openingDate))].sort()
-  const period = dates.length === 1 ? `Stichtag ${localDate(dates[0])}` : dates.length > 1 ? `Stichtage ${localDate(dates[0])} – ${localDate(dates[dates.length - 1])}` : ''
-  const names = visible.map(account => account.name).join(', ')
   async function save() {
     if (!edit || busy) return
     setError('')
@@ -57,15 +56,19 @@ export default function OpeningBalanceRows({ accounts, filters, assignmentName }
     finally { setBusy(false) }
   }
   return <>
-    {visible.length > 0 && <details className="journal-openings">
-      <summary>
-        <IconStack2 size={22} aria-hidden="true" />
-        <span className="journal-opening-heading"><strong>Anfangsbestände ({visible.length})</strong>
-          <small title={`${period} · ${names}`}>{period}<span className="journal-opening-names"> · {names}</span></small>
-        </span>
-        <span className="journal-opening-total">Gesamt <strong className={total < 0 ? 'negative' : total > 0 ? 'positive' : ''}>{eur.format(total / 100)}</strong></span>
-        <IconChevronDown className="journal-opening-chevron" size={17} aria-hidden="true" />
-      </summary>
+    {visible.length > 0 && <>
+      <button type="button" className="btn journal-openings" aria-haspopup="dialog" aria-expanded={!!anchor}
+        aria-label={`Anfangsbestände (${visible.length}), gesamt ${eur.format(total / 100)}`}
+        title={`Anfangsbestände anzeigen · ${eur.format(total / 100)}`}
+        onClick={event => {
+          const trigger = event.currentTarget
+          const rect = trigger.getBoundingClientRect()
+          setAnchor(anchor ? null : { trigger, x: rect.right, y: rect.bottom, placement: 'bottom-end' })
+        }}>
+        <IconStack2 size={16} aria-hidden="true" /><span className="journal-opening-label">Anfangsbestände</span>
+        <strong>{eur.format(total / 100)}</strong><IconChevronDown size={14} aria-hidden="true" />
+      </button>
+      {anchor && <CompactPopover label={`Anfangsbestände (${visible.length})`} anchor={anchor} onClose={() => setAnchor(null)} className="journal-opening-popover">
       <ul className="journal-opening-rows">{visible.map(account => <li key={account.id} className="journal-opening-row">
         <AccountIcon account={account} />
         <div className="journal-opening-account"><strong>{account.name}</strong>
@@ -76,11 +79,14 @@ export default function OpeningBalanceRows({ accounts, filters, assignmentName }
         </div>
         <strong className={account.openingCents < 0 ? 'negative' : 'positive'}>{eur.format(account.openingCents / 100)}</strong>
         <button type="button" className="btn ghost journal-opening-edit" title="Zuordnungen bearbeiten" aria-label={`Zuordnungen für ${account.name} bearbeiten`} onClick={() => {
+          anchor.trigger.focus({ preventScroll: true })
+          setAnchor(null)
           setError('')
           setEdit({ account, draft: openingDraft(account) })
         }}><IconPencil size={16} aria-hidden="true" /></button>
       </li>)}</ul>
-    </details>}
+      </CompactPopover>}
+    </>}
     {edit && <MasterDataDialog compact opaque title="Anfangsbestand zuordnen" subtitle={edit.account.name} icon={<AccountIcon account={edit.account} />}
       busy={busy} onClose={() => setEdit(null)} onSave={save} footerHint="Die Zuordnungen wirken sich auf die verfügbaren Mittel aus.">
       <dl className="opening-assignment-facts">
