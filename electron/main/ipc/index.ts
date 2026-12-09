@@ -1460,6 +1460,8 @@ export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
   ipcMain.handle('reports.summary', async (_e, payload) => {
     const parsed = ReportsSummaryInput.parse(payload)
     const summary = summarizeVouchers({
+      breakdownBasis: parsed.breakdownBasis,
+      voucherIds: parsed.voucherIds,
       paymentMethod: parsed.paymentMethod as any,
       paymentAccountId: parsed.paymentAccountId ?? undefined,
       sphere: parsed.sphere as any,
@@ -1491,6 +1493,7 @@ export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
   ipcMain.handle('reports.cashBalance', async (_e, payload) => {
     const parsed = ReportsCashBalanceInput.parse(payload)
     const res = cashBalance({
+      includeEarmarks: parsed.includeEarmarks,
       includeOpenings: parsed.includeOpenings,
       movementsFrom: parsed.movementsFrom,
       from: parsed.from,

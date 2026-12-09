@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom'
-import { IconArrowLeft, IconArrowRight, IconCheck, IconBuildingCommunity, IconLayoutDashboard, IconShieldCheck, IconRocket, IconFolder, IconTags, IconInfoCircle, IconWallet, IconSparkles } from '@tabler/icons-react'
+import { IconArrowLeft, IconArrowRight, IconBuildingCommunity, IconLayoutDashboard, IconShieldCheck, IconRocket, IconFolder, IconTags, IconInfoCircle, IconWallet, IconSparkles } from '@tabler/icons-react'
 import { AI_PROVIDER_CONFIG, AI_PROVIDER_IDS, type AiProviderId } from '../../../../shared/aiProviders'
 import { AI_SETTINGS_CHANGED_EVENT } from '../../views/AI/aiSettings'
 import SetupAccountStep from './SetupAccountStep'
@@ -48,6 +48,7 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
   const [aiKey, setAiKey] = useState('')
   const [confirmedProvider, setConfirmedProvider] = useState<AiProviderId | null>(null)
   const [accounts, setAccounts] = useState<SetupAccount[]>([])
+  const [newAccount, setNewAccount] = useState<{ name: string; kind: SetupAccount['kind'] }>({ name: '', kind: 'BANK' })
   const [orgName, setOrgName] = useState('')
   const [cashier, setCashier] = useState('')
   const [orgId, setOrgId] = useState<string | null>(null)
@@ -148,11 +149,13 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
   async function finish() {
     if (busyRef.current || loading || loadError) return
     if (!orgName.trim()) { setStep(0); setError('Bitte gib einen Namen für die Organisation an.'); return }
+    let changes: ReturnType<typeof setupAccountChanges>
+    try { changes = setupAccountChanges(accounts) }
+    catch (e) { setStep(3); setError((e as Error).message); return }
     busyRef.current = true; setSaving(true); setSaveStarted(true); setError('')
     try {
       const active = await window.api.organizations.active()
       if (active.organization?.id !== orgId) throw new Error('Die Organisation wurde gewechselt. Bitte öffne das Setup erneut.')
-      const changes = setupAccountChanges(accounts)
       if (chosenDir) {
         const result = await window.api.backup.setDir({ dir: chosenDir })
         if (!result.ok) throw new Error(result.error || 'Sicherungsordner konnte nicht übernommen werden.')
@@ -204,20 +207,19 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
     finally { busyRef.current = false; setSaving(false) }
   }
 
-  function changeStep(next: number, skipAi = false) {
-    if (saving || loading || loadError) return
-    if (!orgName.trim() && next > 0) { setError('Bitte gib einen Namen für die Organisation an.'); return }
-    if (step === 3 && next > step) {
+  function changeStep(next: number, action: 'navigate' | 'continue' | 'skip' = 'navigate') {
+    if (saving || pickingDir || loading || loadError || next === step) return
+    if (action === 'continue' && step === 0 && !orgName.trim()) { setError('Bitte gib einen Namen für die Organisation an.'); return }
+    if (action === 'continue' && step === 3) {
       try { setupAccountChanges(accounts) }
       catch (e) { setError((e as Error).message); return }
     }
     if (step === 4 && next > step) {
-      if (skipAi) {
+      if (action === 'skip') {
         setAiKey('')
         setAiProvider(undefined)
         setConfirmedProvider(null)
-      } else {
-        if (!aiStatus || (!aiKey.trim() && !aiStatus.hasApiKey)) return
+      } else if (aiStatus && (aiKey.trim() || aiStatus.hasApiKey)) {
         setConfirmedProvider(aiStatus.provider)
       }
     }
@@ -244,7 +246,12 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
   }}>
     <div ref={dialogRef} className="modal setup-wizard" aria-busy={saving || loading}>
       <ModalHeader title="Erste Schritte" subtitle="VereinO einrichten" icon={<img src={appLogo} width="27" height="27" alt="" />} />
-      <nav className="setup-steps" aria-label="Einrichtungsschritte"><ol>{STEPS.map((item, index) => <li key={item.label}><button type="button" aria-label={item.label} disabled={index > step || saving || loading || !!loadError} aria-current={step === index ? 'step' : undefined} onClick={() => changeStep(index)}><span className="setup-step-number">{index < step ? <IconCheck size={15} /> : index + 1}</span><span>{item.label}</span></button></li>)}</ol></nav>
+      <nav className="setup-steps" aria-label="Einrichtungsschritte"><ol>{STEPS.map((item, index) => <li key={item.label}>
+        <button type="button" aria-label={`Schritt ${index + 1}: ${item.label}`} disabled={saving || pickingDir || loading || !!loadError}
+          aria-current={step === index ? 'step' : undefined} onClick={() => changeStep(index)}>
+          <span className="setup-step-number">{index + 1}</span><span>{item.label}</span>
+        </button>
+      </li>)}</ol></nav>
       <div className="setup-wizard-body" ref={bodyRef}>
         <div className="setup-step-intro"><span className="setup-step-icon"><StepIcon size={23} aria-hidden="true" /></span><div><h2 id={`${id}-title`} ref={titleRef} tabIndex={-1}>{currentStep.title}</h2><p>{currentStep.description}</p></div></div>
         {loading ? <p role="status">Deine Einstellungen werden geladen …</p> : loadError ? <div role="alert" className="setup-error">{loadError}<button type="button" className="btn" onClick={() => setLoadAttempt(value => value + 1)}>Erneut laden</button></div> : <fieldset className="setup-step-content" disabled={saving || pickingDir}>
@@ -284,11 +291,12 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
             </div>
             <p className="setup-note"><IconInfoCircle size={16} aria-hidden="true" />Ein anderes Laufwerk oder ein synchronisierter Ordner schützt zusätzlich bei einem Geräteausfall.</p>
           </>}
-          {step === 3 && <SetupAccountStep accounts={accounts} onChange={setAccounts} />}
+          {step === 3 && <SetupAccountStep accounts={accounts} onChange={setAccounts} draft={newAccount} onDraftChange={setNewAccount} />}
           {step === 4 && <>
             <div className="field">
               <label htmlFor={`${id}-ai-provider`}>KI-Anbieter</label>
               <select id={`${id}-ai-provider`} className="input" value={aiProvider ?? aiStatus?.provider ?? ''} onChange={event => {
+                setConfirmedProvider(null)
                 setAiKey('')
                 setAiStatus(null)
                 setAiProvider(event.target.value as AiProviderId)
@@ -300,7 +308,7 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
             <div className="field">
               <label htmlFor={`${id}-ai-key`}>API-Schlüssel</label>
               <input id={`${id}-ai-key`} className="input" type="password" autoComplete="off" spellCheck={false}
-                value={aiKey} disabled={!aiStatus} onChange={event => setAiKey(event.target.value)}
+                value={aiKey} disabled={!aiStatus} onChange={event => { setConfirmedProvider(null); setAiKey(event.target.value) }}
                 aria-describedby={`${id}-ai-hint`} />
               <small id={`${id}-ai-hint`} className="helper">{aiStatus?.hasApiKey
                 ? 'Ein Schlüssel ist bereits hinterlegt. Lass das Feld leer, um ihn weiterzuverwenden.'
@@ -317,7 +325,7 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
         {error && <div className="setup-error" role="alert">{error}{saveStarted && <p>Die Einrichtung ist noch nicht abgeschlossen. Bereits gespeicherte Angaben bleiben erhalten. Du kannst den Abschluss erneut versuchen.</p>}</div>}
       </div>
       <footer className="setup-wizard-footer">
-        <button type="button" className="btn ghost" disabled={saving || pickingDir} onClick={step === 4 ? () => changeStep(5, true) : onClose}>
+        <button type="button" className="btn ghost" disabled={saving || pickingDir} onClick={step === 4 ? () => changeStep(5, 'skip') : onClose}>
           {step === 4 ? 'Überspringen' : saveStarted ? 'Schließen' : 'Später einrichten'}
         </button>
         <div>
@@ -326,7 +334,7 @@ export default function SetupWizardModal({ onClose, bookingView, setBookingView,
             <IconArrowLeft size={16} aria-hidden="true" />Zurück
           </button>}
           {step < STEPS.length - 1 ? (
-            <button type="button" className="btn primary" onClick={() => changeStep(step + 1)}
+            <button type="button" className="btn primary" onClick={() => changeStep(step + 1, 'continue')}
               disabled={loading || !!loadError || pickingDir || (step === 4 && (!aiStatus || (!aiKey.trim() && !aiStatus.hasApiKey)))}>
               Weiter<IconArrowRight size={16} aria-hidden="true" />
             </button>

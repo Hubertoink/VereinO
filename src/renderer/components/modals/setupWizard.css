@@ -10,7 +10,7 @@
 .setup-step-number { display: inline-grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 50%; font-size: var(--type-caption); }
 .setup-steps button[aria-current='step'] { color: var(--text); }
 .setup-steps button[aria-current='step'] .setup-step-number { background: var(--accent); border-color: var(--accent); color: var(--btn-primary-fg, #0b0e14); }
-.setup-steps button:not(:disabled):not([aria-current]) .setup-step-number { color: var(--accent); border-color: var(--accent); }
+.setup-steps button:not(:disabled):not([aria-current]):is(:hover, :focus-visible) .setup-step-number { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .setup-steps button:focus-visible, .setup-optional-section > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .setup-wizard-body { min-height: 0; padding: 26px 28px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .setup-step-intro { display: flex; align-items: flex-start; gap: 13px; margin-bottom: 24px; }
@@ -100,9 +100,17 @@
 .setup-theme-preview .setup-preview-income { color: var(--success); }
 .setup-theme-preview .setup-preview-expense { color: var(--danger); }
 
-.setup-account-choices, .setup-account-openings fieldset { min-width: 0; padding: 0; border: 0; margin: 0; }
+.setup-account-choices { min-width: 0; padding: 0; border: 0; margin: 0; }
 .setup-account-choices legend, .setup-account-openings legend { font-weight: 600; margin-bottom: 8px; }
 .setup-account-openings h3 { margin: 0; font-size: var(--type-section-title); }
-.setup-account-openings fieldset { margin-top: 12px; }
+.setup-account-openings > fieldset {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 10px 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--text) 32%, var(--border));
+  border-radius: 6px;
+  background: var(--surface);
+}
+.setup-account-openings > fieldset > legend { max-width: 100%; padding: 0 6px; margin: 0; overflow-wrap: anywhere; }
 .setup-custom-account { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .setup-custom-account .field:first-child { flex: 1 1 170px; }

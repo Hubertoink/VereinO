@@ -5,7 +5,8 @@ import MasterDataDialog, { FieldLabel } from '../../../components/common/MasterD
 import ColorField from '../../../components/common/ColorField'
 import CompactPopover from '../../../components/CompactPopover'
 import AccountOpeningFields from '../../../components/common/AccountOpeningFields'
-import { openingDraft, openingLabel, openingHint, parseOpening, type OpeningDraft } from '../../../utils/accountOpening'
+import { openingAllocationLabel, openingDraft, openingLabel, openingHint, parseOpening, type OpeningDraft } from '../../../utils/accountOpening'
+import { useOpeningAllocationOptions } from '../../../hooks/useOpeningAllocationOptions'
 import React from 'react'
 import { createPortal } from 'react-dom'
 import { IconPencil, IconWallet, IconCalendar, IconPlus, IconUser, IconBuildingBank, IconCreditCard, IconListNumbers, IconCircleDot } from '@tabler/icons-react'
@@ -119,6 +120,7 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
   const [saving, setSaving] = React.useState(false)
   const [anchor, setAnchor] = React.useState<React.ComponentProps<typeof CompactPopover>['anchor'] | null>(null)
   const fieldId = React.useId()
+  const { choices } = useOpeningAllocationOptions(paymentAccounts.some(account => account.openingAllocations?.length))
 
   const sortedAccounts = React.useMemo(
     () => [...paymentAccounts].sort((a, b) => (a.sortOrder - b.sortOrder) || a.name.localeCompare(b.name, 'de')),
@@ -206,12 +208,18 @@ export function PaymentAccountsPane({ paymentAccounts, setPaymentAccounts, notif
             <div className="payment-account-card__details">
               <div className="payment-account-card__heading">
                 <span className="payment-account-card__name" title={account.name}>{account.name}</span>
+                <span className="payment-account-card__kind">({KIND_LABELS[account.kind]})</span>
                 {account.bookingCount != null && <span className="payment-account-card__usage" title="Zugeordnete Buchungen einschließlich Umbuchungen">
                   {account.bookingCount.toLocaleString('de-DE')} {account.bookingCount === 1 ? 'Buchung' : 'Buchungen'}
                 </span>}
               </div>
               {account.openingDate && <div className="helper">{openingLabel(account)}</div>}
-              <div className="helper">{KIND_LABELS[account.kind]}{account.iban ? ` · ${account.iban}` : ''}</div>
+              {account.openingCents != null && account.openingAllocations?.map(row => (
+                <div key={row.kind + row.id} className="helper payment-account-card__allocation">
+                  {openingAllocationLabel(row, account.openingCents!, choices?.[row.kind].find(option => option.id === row.id)?.label)}
+                </div>
+              ))}
+              {account.iban && <div className="helper">{account.iban}</div>}
               {!account.isActive && <span className="payment-account-card__archived">Archiviert</span>}
             </div>
             <span className="chip payment-account-card__number">#{index + 1}</span>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { IconBrandPaypal, IconBuildingBank, IconCash, IconChevronDown, IconCreditCard, IconPencil, IconStack2, IconWallet } from '@tabler/icons-react'
 import { cleanIpcErrorMessage } from '../../../../shared/ipcError'
 import { sameOpening, type OpeningAllocation } from '../../../../shared/accountOpening'
-import { openingDraft, openingLabel, parseOpening, type OpeningDraft } from '../../utils/accountOpening'
+import { openingAllocationLabel, openingDraft, openingLabel, parseOpening, type OpeningDraft } from '../../utils/accountOpening'
 import { OpeningAllocations } from '../common/AccountOpeningFields'
 import MasterDataDialog from '../common/MasterDataDialog'
 
@@ -33,7 +33,6 @@ export default function OpeningBalanceRows({ accounts, filters, assignmentName }
     const date = account.openingDate
     if (!date || !account.openingCents || (filters.to && date > filters.to)) return false
     if (filters.paymentAccountId && account.id !== filters.paymentAccountId) return false
-    if (!filters.paymentAccountId && filters.from && date < filters.from) return false
     if (filters.paymentMethod && (account.kind === 'CASH' ? 'BAR' : 'BANK') !== filters.paymentMethod) return false
     if (filters.budgetId && !account.openingAllocations?.some(row => row.kind === 'budget' && row.id === filters.budgetId)) return false
     if (filters.earmarkId && !account.openingAllocations?.some(row => row.kind === 'earmark' && row.id === filters.earmarkId)) return false
@@ -72,7 +71,7 @@ export default function OpeningBalanceRows({ accounts, filters, assignmentName }
         <div className="journal-opening-account"><strong>{account.name}</strong>
           <small>Stichtag <time dateTime={account.openingDate}>{localDate(account.openingDate)}</time></small>
           {account.openingAllocations?.map(row => <small key={row.kind + row.id} className="journal-opening-allocation">
-            {row.kind === 'budget' ? 'Budget' : 'Zweckbindung'} {assignmentName(row) || '#' + row.id} · {eur.format(Math.sign(account.openingCents) * row.amountCents / 100)}
+            {openingAllocationLabel(row, account.openingCents, assignmentName(row))}
           </small>)}
         </div>
         <strong className={account.openingCents < 0 ? 'negative' : 'positive'}>{eur.format(account.openingCents / 100)}</strong>

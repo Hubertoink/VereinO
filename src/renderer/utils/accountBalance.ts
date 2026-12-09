@@ -17,7 +17,7 @@ type BalanceSelection = {
 }
 
 export function accountPositionAt(balances: CashBalance, paymentAccounts: BalanceAccount[], selection: BalanceSelection) {
-    const { to, paymentAccountId, paymentMethod } = selection
+    const { paymentAccountId, paymentMethod } = selection
     function matchesAccount(account: BalanceAccount) {
         if (paymentAccountId != null) return account.id === paymentAccountId
         return !paymentMethod || (account.kind === 'CASH' ? 'BAR' : 'BANK') === paymentMethod
@@ -28,9 +28,14 @@ export function accountPositionAt(balances: CashBalance, paymentAccounts: Balanc
 
     const openingCents = paymentAccounts.reduce((cents, account) => {
         const date = account.openingDate
-        if (!date || date > to || !matchesAccount(account)) return cents
+        if (!date || date > selection.to || !matchesAccount(account)) return cents
         return cents + (account.openingCents ?? 0)
     }, 0)
     const saldo = !accounts && paymentMethod ? balances[paymentMethod] : totalAccountBalance({ ...balances, accounts })
-    return { saldo, opening: openingCents / 100, accounts, movementsFrom: selection.movementsFrom }
+    const breakdown = balances.breakdown?.filter(row => {
+        if (paymentAccountId != null) return row.accountId === paymentAccountId
+        if (!paymentMethod) return true
+        return paymentAccounts.some(a => a.id === row.accountId && matchesAccount(a))
+    })
+    return { saldo, opening: openingCents / 100, accounts, movementsFrom: selection.movementsFrom, breakdown }
 }

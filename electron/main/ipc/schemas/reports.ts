@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BookingBreakdownRow } from '../../../../shared/bookingBreakdown'
 import { PaymentAccountKind, PaymentMethod, Sphere, VoucherType } from './primitives'
 
 export const ReportType = z.enum(['JOURNAL', 'SPHERE_SUMMARY', 'BUDGET_VS_ACTUAL', 'EARMARK_USAGE'])
@@ -267,6 +268,8 @@ export type TYearEndStatusOutput = z.infer<typeof YearEndStatusOutput>
 
 // Reports summary
 export const ReportsSummaryInput = z.object({
+  breakdownBasis: z.enum(['voucher', 'budget', 'earmark']).optional(),
+  voucherIds: z.array(z.number().int().positive()).min(1).max(2).optional(),
   from: z.string().optional(),
   to: z.string().optional(),
   paymentMethod: PaymentMethod.optional(),
@@ -281,6 +284,8 @@ export const ReportsSummaryInput = z.object({
 })
 
 export const ReportsSummaryOutput = z.object({
+  openingPurposes: z.array(BookingBreakdownRow).optional(),
+  breakdown: z.array(BookingBreakdownRow).optional(),
   totals: z.object({
     net: z.number(),
     vat: z.number(),
@@ -340,6 +345,7 @@ export type TReportsMonthlyOutput = z.infer<typeof ReportsMonthlyOutput>
 
 // Cash balance as of a date (cumulative inflow-outflow; defaults to all-time when 'from' is omitted)
 export const ReportsCashBalanceInput = z.object({
+  includeEarmarks: z.boolean().optional(),
   includeOpenings: z.boolean().optional(),
   movementsFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   from: z.string().optional(),
@@ -349,6 +355,7 @@ export const ReportsCashBalanceInput = z.object({
   paymentAccountId: z.number().nullable().optional()
 })
 export const ReportsCashBalanceOutput = z.object({
+  breakdown: z.array(BookingBreakdownRow).optional(),
   BAR: z.number(),
   BANK: z.number(),
   accounts: z

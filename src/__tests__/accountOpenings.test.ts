@@ -34,6 +34,48 @@ beforeEach(() => {
 })
 afterEach(() => db.close())
 
+test('journal breakdown reconciles splits, legacy amounts, reversals, transfers and opening funds in cents', () => {
+  db.exec(`DELETE FROM vouchers;
+    INSERT INTO budgets(id,year,sphere,amount_planned) VALUES (10,2026,'IDEELL',40);
+    INSERT INTO earmarks(id,code,name) VALUES (10,'J','Jugend'), (11,'S','Sport');`)
+  saveBank({ opening: { date, amountCents: 1000000, allocations: [{ kind: 'earmark', id: 10, amountCents: 600000 }] } })
+  const cashId = listPaymentAccounts().find(a => a.kind === 'CASH')!.id
+  const insert = db.prepare(`INSERT INTO vouchers(id,year,seq_no,voucher_no,date,type,sphere,gross_amount,payment_method,payment_account_id,earmark_id,earmark_amount)
+    VALUES (?,2026,?,?, '2026-02-01',?,'IDEELL',?,'BANK',?,?,?)`)
+  insert.run(1, 1, 'IN', 'IN', 200, null, 10, 90)
+  insert.run(2, 2, 'OUT', 'OUT', 100, bankId, 10, 80)
+  insert.run(3, 3, 'STORNO', 'OUT', -20, bankId, 10, 15)
+  db.exec(`INSERT INTO voucher_earmarks(voucher_id,earmark_id,amount) VALUES (1,10,90),(1,11,30);
+    UPDATE vouchers SET budget_id=10, budget_amount=45 WHERE id=1;`)
+  db.prepare(`INSERT INTO vouchers(year,seq_no,voucher_no,date,type,sphere,gross_amount,transfer_from,transfer_to,transfer_from_account_id,transfer_to_account_id)
+    VALUES (2026,4,'TRANSFER','2026-02-02','TRANSFER','IDEELL',50,'BANK','BAR',?,?)`).run(bankId, cashId)
+  expect(summarizeVouchers({ breakdownBasis: 'voucher', from: '2026-01-01' }).openingPurposes).toEqual([])
+  const period = summarizeVouchers({ breakdownBasis: 'voucher', from: '2026-01-01' }).breakdown!
+  expect(summarizeVouchers({ breakdownBasis: 'voucher', from: date, to: date, earmarkId: 10 }).openingPurposes)
+    .toMatchObject([{ accountId: bankId, earmarkId: 10, cents: 600000 }])
+  expect(summarizeVouchers({ breakdownBasis: 'voucher', to: '2025-12-30' }).openingPurposes).toEqual([])
+  expect(period.filter(r => r.type === 'IN').map(r => [r.earmarkId, r.cents])).toEqual([[null, 8000], [10, 9000], [11, 3000]])
+  expect(period.filter(r => r.type === 'OUT').map(r => [r.earmarkId, r.cents])).toEqual([[null, 1500], [10, 6500]])
+  expect(period.every(r => r.accountId === bankId)).toBe(true)
+  expect(summarizeVouchers({ breakdownBasis: 'voucher', paymentAccountId: cashId }).breakdown)
+    .toMatchObject([{ accountId: cashId, type: 'IN', cents: 5000 }])
+  expect(summarizeVouchers({ breakdownBasis: 'earmark', earmarkId: 10 }).breakdown?.map(r => [r.type, r.cents]))
+    .toEqual([['IN', 9000], ['OUT', 6500]])
+  expect(summarizeVouchers({ breakdownBasis: 'budget', budgetId: 10 }).breakdown)
+    .toMatchObject([{ earmarkName: 'Zweckanteil nicht bestimmbar', cents: 4500 }])
+  const position = ReportsCashBalanceOutput.parse(cashBalance({ to: '2026-02-02', movementsFrom: '2026-01-01', includeEarmarks: true }))
+  const bank = accountPositionAt(position, listPaymentAccounts(), { to: '2026-02-02', paymentAccountId: bankId })!
+  const cents = (id: number | null) => bank.breakdown!.reduce((sum, r) => sum + (r.earmarkId === id ? r.cents : 0), 0)
+  expect([cents(10), cents(11), cents(null)]).toEqual([602500, 3000, 401500])
+  expect(cents(10) + cents(11) + cents(null)).toBe(bank.saldo * 100)
+  for (const [cutoff, expected] of [['2025-12-30', 0], [date, 10000], ['2026-01-01', 10000]] as const) {
+    const balances = ReportsCashBalanceOutput.parse(cashBalance({ to: cutoff, includeEarmarks: true }))
+    const position = accountPositionAt(balances, listPaymentAccounts(), { to: cutoff, paymentAccountId: bankId })
+    expect(position).toMatchObject({ saldo: expected, opening: expected })
+    expect(position?.breakdown?.reduce((sum, row) => sum + row.cents, 0)).toBe(expected * 100)
+  }
+})
+
 test('working-year balances exclude earlier movements and transfers while retaining configured openings', () => {
   db.exec('DELETE FROM vouchers')
   saveBank({ opening: { date: '2025-01-01', amountCents: 97470 } })

@@ -1,3 +1,5 @@
+import { BookingBreakdown } from '../../components/booking/BookingBreakdown'
+import type { BookingBreakdownRow } from '../../../../shared/bookingBreakdown'
 import { useEffect, useState } from 'react';
 import FilterDropdown from '../../components/dropdowns/FilterDropdown'
 import type { RendererApi } from '../../../types/api'
@@ -5,6 +7,8 @@ import type { BookingPlusRow } from './bookingPlusHelpers'
 
 type Props = {
   kind: 'IN' | 'OUT'
+  openingPurposes?: BookingBreakdownRow[]
+  breakdown?: BookingBreakdownRow[]
   amount: string
   payload: Omit<Parameters<RendererApi['vouchers']['list']>[0], 'limit'>
   revision: number
@@ -14,7 +18,7 @@ type Props = {
 }
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 
-export default function RecentBookingsDropdown({ kind, amount, payload, revision, invalidRange, fmtDate, onOpenVoucher }: Props) {
+export default function RecentBookingsDropdown({ kind, amount, breakdown, openingPurposes, payload, revision, invalidRange, fmtDate, onOpenVoucher }: Props) {
   const [open, setOpen] = useState(false)
   const [rows, setRows] = useState<BookingPlusRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -34,6 +38,7 @@ export default function RecentBookingsDropdown({ kind, amount, payload, revision
     return () => { alive = false }
   }, [open, payload, kind, revision, invalidRange, retry])
   return <FilterDropdown
+    tooltip={breakdown && <BookingBreakdown title={label + ' nach Konto'} scope={kind} openingPurposes={openingPurposes} rows={breakdown} />}
     trigger={<><span>{label}</span><strong className={kind === 'IN' ? 'bp-positive' : 'bp-negative'}>{amount}</strong></>}
     title={`Letzte 10 ${label}`}
     ariaLabel={`Letzte 10 ${label} anzeigen`}

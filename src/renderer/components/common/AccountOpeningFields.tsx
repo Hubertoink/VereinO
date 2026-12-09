@@ -1,36 +1,16 @@
-import { useEffect, useId, useState } from 'react'
+import { useId } from 'react'
 import type { OpeningAllocation } from '../../../../shared/accountOpening'
 import { openingAllocationError } from '../../../../shared/accountOpening'
 import type { OpeningDraft } from '../../utils/accountOpening'
+import { useOpeningAllocationOptions } from '../../hooks/useOpeningAllocationOptions'
 import MoneyInput from './MoneyInput'
 
-type Option = { id: number; label: string; active: boolean; start?: string | null; end?: string | null }
 type Kind = OpeningAllocation['kind']
 const labels = { budget: 'Budget', earmark: 'Zweckbindung' }
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 
 export function OpeningAllocations({ value, amount, onChange }: { value: OpeningDraft; amount: number; onChange: (value: OpeningDraft) => void }) {
-  const [choices, setChoices] = useState<Record<Kind, Option[]>>()
-  const [error, setError] = useState(false)
-  const [retry, setRetry] = useState(0)
-  useEffect(() => {
-    let alive = true
-    async function load() {
-      try {
-        const [budgets, bindings] = await Promise.all([
-          window.api.budgets.list({ includeArchived: true }), window.api.bindings.list({})
-        ])
-        if (alive) setChoices({
-          budget: budgets.rows.map(b => ({ id: b.id, label: `${b.year} · ${b.name || b.categoryName || b.projectName || b.primaryClassificationName || b.sphere}`,
-            active: !b.isArchived, start: b.enforceTimeRange ? b.startDate || `${b.year}-01-01` : null, end: b.enforceTimeRange ? b.endDate || `${b.year}-12-31` : null })),
-          earmark: bindings.rows.map(e => ({ id: e.id, label: [e.code, e.name].filter(Boolean).join(' · '),
-            active: !!e.isActive, start: e.enforceTimeRange ? e.startDate : null, end: e.enforceTimeRange ? e.endDate : null }))
-        })
-      } catch { if (alive) setError(true) }
-    }
-    void load()
-    return () => { alive = false }
-  }, [retry])
+  const { choices, error, reload } = useOpeningAllocationOptions()
   const allocations = value.allocations ?? []
   const replace = (kind: Kind, rows: OpeningAllocation[]) => onChange({ ...value, allocations: [...allocations.filter(row => row.kind !== kind), ...rows] })
   const limit = Math.abs(Math.round(amount * 100))
@@ -39,7 +19,7 @@ export function OpeningAllocations({ value, amount, onChange }: { value: Opening
     return <p className="helper">Zuordnungen werden verfügbar, sobald ein Budget oder eine Zweckbindung angelegt ist.</p>
   }
   return <section className="opening-assignments" aria-label="Zuordnungen">
-    {error && <div role="alert">Zuordnungen konnten nicht geladen werden. <button type="button" className="btn ghost" onClick={() => { setError(false); setRetry(retry + 1) }}>Erneut versuchen</button></div>}
+    {error && <div role="alert">Zuordnungen konnten nicht geladen werden. <button type="button" className="btn ghost" onClick={reload}>Erneut versuchen</button></div>}
     {(['budget', 'earmark'] as const).map(kind => {
       const rows = allocations.filter(row => row.kind === kind)
       const options = choices?.[kind] ?? []

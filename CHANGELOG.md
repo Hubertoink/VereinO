@@ -7,6 +7,15 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.3.0] - 2026-12-09
+
+### Geändert
+
+- In Buchungen Klassik und Plus zeigen Einnahmen, Ausgaben, Saldo, Gesamtbestand und Sphären beim Überfahren die Beträge je Zahlungskonto, Zweckbindung und freiem Anteil. Der Gesamtbestand berücksichtigt auch zweckgebundene Anfangsbestände.
+- Die Infoleiste zeigt Anfangsbestände ab ihrem Stichtag auch in späteren Monaten. Im Einnahmen-Hover fließt der zweckgebundene Teil in den Zeitraum seines Stichtags ein.
+- In „Erste Schritte“ führen die nummerierten Schaltflächen direkt zum jeweiligen Schritt. Im Schritt „Konten“ hat jeder Anfangsbestand einen eigenen Rahmen.
+- Unter „Einstellungen → Verein → Konten“ steht der Kontotyp in Klammern hinter dem Namen. Unter dem Anfangsbestand sind die zugeordneten Zweckbindungen und Budgets mit ihren Teilbeträgen sichtbar.
+
 ## [6.2.1] - 2026-12-09
 
 ### Geändert

@@ -5,6 +5,7 @@
  */
 
 import type { NavKey } from '../../utils/navItems'
+import type { OpeningAllocation } from '../../../../shared/accountOpening'
 import type { DonationReceiptDraft } from '../../../../shared/donationReceiptDraft'
 import type {
   BackgroundImage,
@@ -112,6 +113,7 @@ export interface PaymentAccount {
   isActive: number
   openingCents?: number | null
   openingDate?: string | null
+  openingAllocations?: OpeningAllocation[]
   bookingCount?: number
 }
 

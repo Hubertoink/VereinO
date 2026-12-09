@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import HoverTooltip from '../common/HoverTooltip'
 import FlyoutHeader from '../FlyoutHeader'
 
 export interface FilterDropdownProps {
@@ -13,7 +14,7 @@ export interface FilterDropdownProps {
   ariaLabel?: string
   buttonTitle?: string
   colorVariant?: 'default' | 'display' | 'time' | 'filter' | 'action'
-  tooltip?: string
+  tooltip?: React.ReactNode
   /** Mutable ref that receives the close function once mounted */
   closeRef?: React.MutableRefObject<(() => void) | null>
   /** Controls the open state when provided. */
@@ -21,8 +22,6 @@ export interface FilterDropdownProps {
   /** Called whenever the dropdown requests a state change. */
   onOpenChange?: (open: boolean) => void
 }
-
-type TooltipPlacement = 'bottom' | 'top'
 
 export default function FilterDropdown({
   panelClassName,
@@ -55,69 +54,6 @@ export default function FilterDropdown({
   if (closeRef) closeRef.current = closePanel
 
   const labelId = useId()
-  const tooltipId = useId()
-  const [showTooltip, setShowTooltip] = useState(false)
-  const tooltipRef = useRef<HTMLDivElement | null>(null)
-  const [tooltipStyle, setTooltipStyle] = useState<React.CSSProperties>({ left: 0, top: 0 })
-  const [tooltipPlacement, setTooltipPlacement] = useState<TooltipPlacement>('bottom')
-
-  useEffect(() => {
-    if (!open) return
-    setShowTooltip(false)
-  }, [open])
-
-  const updateTooltipPosition = () => {
-    if (!tooltip || !showTooltip) return
-    if (!buttonRef.current || !tooltipRef.current) return
-
-    const margin = 8
-    const gap = 8
-
-    const anchor = buttonRef.current.getBoundingClientRect()
-    const tip = tooltipRef.current.getBoundingClientRect()
-
-    const anchorCenterX = anchor.left + anchor.width / 2
-
-    let left = anchor.left + anchor.width / 2 - tip.width / 2
-    left = Math.min(Math.max(left, margin), window.innerWidth - tip.width - margin)
-
-    // Keep tooltip within window, but ensure arrow points to trigger.
-    // (When clamped, centered arrow would be wrong.)
-    let arrowX = anchorCenterX - left
-    arrowX = Math.min(Math.max(arrowX, 12), tip.width - 12)
-
-    let top = anchor.bottom + gap
-    let placement: TooltipPlacement = 'bottom'
-
-    if (top + tip.height + margin > window.innerHeight) {
-      top = anchor.top - tip.height - gap
-      placement = 'top'
-    }
-
-    setTooltipPlacement(placement)
-    const style: React.CSSProperties = { left, top }
-    ;(style as any)['--tooltip-arrow-x'] = `${arrowX}px`
-    setTooltipStyle(style)
-  }
-
-  useLayoutEffect(() => {
-    if (!tooltip || !showTooltip) return
-    updateTooltipPosition()
-  }, [tooltip, showTooltip])
-
-  useEffect(() => {
-    if (!tooltip || !showTooltip) return
-
-    const onReposition = () => updateTooltipPosition()
-    window.addEventListener('resize', onReposition)
-    // capture scroll from any scroll container
-    window.addEventListener('scroll', onReposition, true)
-    return () => {
-      window.removeEventListener('resize', onReposition)
-      window.removeEventListener('scroll', onReposition, true)
-    }
-  }, [tooltip, showTooltip])
-
   useEffect(() => {
     if (!open) return
 
@@ -177,8 +113,10 @@ export default function FilterDropdown({
 
   return (
     <div className="filter-dropdown">
-      <button
-        ref={buttonRef}
+      <HoverTooltip<HTMLButtonElement> content={open ? undefined : tooltip} scrollable={!!tooltip && typeof tooltip !== 'string'} className={typeof tooltip === 'string' ? undefined : 'tooltip-modal'}>
+        {({ ref, props }) => <button
+        ref={node => { buttonRef.current = node; ref(node) }}
+        {...props}
         type="button"
         className={`btn ghost filter-dropdown__trigger filter-dropdown__trigger--${colorVariant} ${hasActiveFilters ? 'has-filters' : ''}`}
         onClick={() => setOpen((v) => !v)}
@@ -187,39 +125,14 @@ export default function FilterDropdown({
         aria-expanded={open}
         aria-haspopup="true"
         aria-labelledby={labelId}
-        aria-describedby={tooltip && showTooltip && !open ? tooltipId : undefined}
-        onMouseEnter={() => {
-          if (!tooltip || open) return
-          setShowTooltip(true)
-        }}
-        onMouseLeave={() => setShowTooltip(false)}
-        onFocus={() => {
-          if (!tooltip || open) return
-          setShowTooltip(true)
-        }}
-        onBlur={() => setShowTooltip(false)}
       >
         {trigger}
         <span id={labelId} className="sr-only">
           {title}
         </span>
         {hasActiveFilters && <span className="filter-dropdown__indicator" />}
-      </button>
-
-      {tooltip && showTooltip && !open &&
-        createPortal(
-          <div
-            ref={tooltipRef}
-            id={tooltipId}
-            className={`tooltip-portal tooltip-portal--${tooltipPlacement}`}
-            style={tooltipStyle}
-            role="tooltip"
-            aria-hidden="true"
-          >
-            {tooltip}
-          </div>,
-          document.body
-        )}
+      </button>}
+      </HoverTooltip>
 
       {open && createPortal(
         <div

@@ -1,4 +1,5 @@
 import { assignmentMonthly, signedAllocationAmountSql } from './assignmentMonthly'
+import { bookingBreakdown, openingBreakdown, cashAccountSql, type BreakdownBasis } from './bookingBreakdown'
 import { assignedOpening, listAccountOpenings } from './accountOpenings'
 import { voucherAuditState } from './voucherAuditState'
 import { refreshMembershipVoucher, refreshNextDue } from './membershipLedger'
@@ -954,6 +955,8 @@ export function batchAssignTags(params: BatchVoucherFilterParams & {
 }
 
 type ReportVoucherFilters = {
+    breakdownBasis?: BreakdownBasis
+    voucherIds?: number[]
     paymentMethod?: 'BAR' | 'BANK'
     paymentAccountId?: number | null
     sphere?: 'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB'
@@ -970,7 +973,7 @@ type ReportVoucherFilters = {
 
 // Reports aggregate full voucher amounts. Account/budget usage queries calculate allocated amounts separately.
 function reportVoucherSelection(filters: ReportVoucherFilters) {
-    const { type, includeInternalVouchers = false } = filters
+    const { type, includeInternalVouchers = filters.breakdownBasis === 'earmark' || filters.breakdownBasis === 'budget' } = filters
     const paymentMethod = filters.paymentMethod === 'BANK' || filters.paymentMethod === 'BAR' ? filters.paymentMethod : undefined
     const normalizedPaymentAccountId = Number(filters.paymentAccountId) || null
     const { params: paramsBase, joinSql, whereSql: baseWhere } = buildAdvancedVoucherFilter({ ...filters, type: undefined })
@@ -1025,7 +1028,8 @@ export function listReportVouchers(filters: AdvancedVoucherFilters) {
 
 export function summarizeVouchers(filters: ReportVoucherFilters) {
     const d = getDb()
-    const { paramsBase, joinSql, whereSql, pmAdjustedType, paymentMethod } = reportVoucherSelection(filters)
+    const selection = reportVoucherSelection(filters)
+    const { paramsBase, joinSql, whereSql, pmAdjustedType, paymentMethod } = selection
     const totals = d.prepare(`
         SELECT
             ROUND(IFNULL(SUM(v.net_amount), 0), 2) as net,
@@ -1136,7 +1140,16 @@ export function summarizeVouchers(filters: ReportVoucherFilters) {
     `).all(...paramsBase) as any[]
 
     const classification = getOrganizationProfileDefinition()
+    // Opening amounts have an account and purpose, but no voucher tags, sphere or budget-to-purpose split.
+    const showOpeningPurposes = filters.breakdownBasis && !filters.voucherIds?.length && !filters.q?.trim() &&
+        !filters.tag && !filters.sphere && !filters.primaryClassificationValueId && !filters.budgetId &&
+        (!filters.type || filters.type === 'IN')
+    const openingPurposes = showOpeningPurposes ? openingBreakdown(filters.to || '9999-12-31', filters.from, filters.paymentMethod).filter(row =>
+        row.earmarkId != null && (!filters.earmarkId || row.earmarkId === filters.earmarkId) &&
+        (!filters.paymentAccountId || row.accountId === filters.paymentAccountId)) : undefined
     return {
+        ...(openingPurposes && { openingPurposes }),
+        ...(filters.breakdownBasis && { breakdown: bookingBreakdown(selection, filters.breakdownBasis, filters.breakdownBasis === 'budget' ? filters.budgetId : filters.earmarkId) }),
         totals,
         bySphere,
         byPrimaryClassification,
@@ -1592,7 +1605,7 @@ export function clearAllVouchers() {
     })
 }
 
-export function cashBalance(params: { includeOpenings?: boolean; movementsFrom?: string; from?: string; to?: string; sphere?: 'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB'; budgetId?: number; paymentAccountId?: number | null }) {
+export function cashBalance(params: { includeEarmarks?: boolean; includeOpenings?: boolean; movementsFrom?: string; from?: string; to?: string; sphere?: 'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB'; budgetId?: number; paymentAccountId?: number | null }) {
     const d = getDb()
     const to = params.to ?? new Date().toISOString().slice(0, 10)
     // Wenn 'from' übergeben wird, nutze es; sonst gesamter Zeitraum (kein Untergrenze)
@@ -1633,27 +1646,9 @@ export function cashBalance(params: { includeOpenings?: boolean; movementsFrom?:
                v.type as type,
                v.transfer_from as transferFrom,
                v.transfer_to as transferTo,
-               COALESCE(v.payment_account_id,
-                   CASE v.payment_method
-                       WHEN 'BAR' THEN (SELECT id FROM payment_accounts WHERE kind = 'CASH' ORDER BY sort_order, id LIMIT 1)
-                       WHEN 'BANK' THEN (SELECT id FROM payment_accounts WHERE kind = 'BANK' ORDER BY sort_order, id LIMIT 1)
-                       ELSE NULL
-                   END
-               ) as paymentAccountId,
-               COALESCE(v.transfer_from_account_id,
-                   CASE v.transfer_from
-                       WHEN 'BAR' THEN (SELECT id FROM payment_accounts WHERE kind = 'CASH' ORDER BY sort_order, id LIMIT 1)
-                       WHEN 'BANK' THEN (SELECT id FROM payment_accounts WHERE kind = 'BANK' ORDER BY sort_order, id LIMIT 1)
-                       ELSE NULL
-                   END
-               ) as transferFromAccountId,
-               COALESCE(v.transfer_to_account_id,
-                   CASE v.transfer_to
-                       WHEN 'BAR' THEN (SELECT id FROM payment_accounts WHERE kind = 'CASH' ORDER BY sort_order, id LIMIT 1)
-                       WHEN 'BANK' THEN (SELECT id FROM payment_accounts WHERE kind = 'BANK' ORDER BY sort_order, id LIMIT 1)
-                       ELSE NULL
-                   END
-               ) as transferToAccountId,
+               ${cashAccountSql('payment_account_id', 'payment_method')} as paymentAccountId,
+               ${cashAccountSql('transfer_from_account_id', 'transfer_from')} as transferFromAccountId,
+               ${cashAccountSql('transfer_to_account_id', 'transfer_to')} as transferToAccountId,
                IFNULL(SUM(${grossExpr}), 0) as gross
         FROM vouchers v${joinSql}${whereSql}
         GROUP BY v.payment_method, v.type, v.transfer_from, v.transfer_to, paymentAccountId, transferFromAccountId, transferToAccountId
@@ -1679,7 +1674,8 @@ export function cashBalance(params: { includeOpenings?: boolean; movementsFrom?:
         else accountBalances.set(accountId, { id: accountId, name: `Konto #${accountId}`, kind: 'OTHER', color: null, balance: amount, sortOrder: 9999, isActive: 1 })
     }
     if (params.includeOpenings !== false && !params.sphere) {
-        for (const opening of listAccountOpenings(to, from, budgetId)) {
+        const openings = listAccountOpenings(to, from, budgetId)
+        for (const opening of openings) {
             if (normalizedPaymentAccountId && normalizedPaymentAccountId !== opening.accountId) continue
             const account = accountBalances.get(opening.accountId)
             if (!account) continue
@@ -1704,7 +1700,13 @@ export function cashBalance(params: { includeOpenings?: boolean; movementsFrom?:
         .map((account) => ({ ...account, balance: Math.round(account.balance * 100) / 100 }))
         .filter((account) => account.isActive !== 0 || Math.abs(account.balance) > 0.0001)
         .sort((a, b) => (a.sortOrder - b.sortOrder) || a.name.localeCompare(b.name) || (a.id - b.id))
-    return { BAR: Math.round(bar * 100) / 100, BANK: Math.round(bank * 100) / 100, accounts }
+    let breakdown
+    if (params.includeEarmarks && budgetId == null) {
+        breakdown = bookingBreakdown({ joinSql, whereSql, pmAdjustedType: 'v.type', paramsBase: [bind] }, 'position')
+        if (params.includeOpenings !== false && !params.sphere) breakdown.push(...openingBreakdown(to, from))
+        if (normalizedPaymentAccountId) breakdown = breakdown.filter(row => row.accountId === normalizedPaymentAccountId)
+    }
+    return { BAR: Math.round(bar * 100) / 100, BANK: Math.round(bank * 100) / 100, accounts, ...(breakdown && { breakdown }) }
 }
 
 // Reporting years also include periods whose only entry is an opening balance.

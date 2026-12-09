@@ -132,6 +132,36 @@ test('settings logo opens developer credits, project links and changelog', async
   await expect(logo).toBeFocused()
 })
 
+test('payment accounts show the account type and each opening allocation with its amount', async ({ page }) => {
+  await openSettings(page)
+  await page.evaluate(() => {
+    const api = window.api
+    const listAccounts = api.paymentAccounts.list
+    api.paymentAccounts.list = async () => {
+      const { rows } = await listAccounts()
+      return { rows: rows.map(account => account.name === 'Barkasse' ? {
+        ...account, bookingCount: 15, openingAllocations: [
+          { kind: 'earmark' as const, id: 1, amountCents: 60000 },
+          { kind: 'budget' as const, id: 1, amountCents: 25050 }
+        ]
+      } : account) }
+    }
+    Object.assign(api.bindings, { list: async () => ({ rows: [{ id: 1, code: 'JU', name: 'Jugend', isActive: 0 }] }) })
+    Object.assign(api.budgets, { list: async (params?: { includeArchived?: boolean }) => ({ rows: params?.includeArchived ? [{ id: 1, year: 2026, name: 'Sommerfest', isArchived: true }] : [] }) })
+  })
+  await selectPane(page, 'paymentAccounts')
+  const cash = page.locator('.payment-account-card').filter({ has: page.getByText('Barkasse', { exact: true }) })
+  await expect(cash.locator('.payment-account-card__heading > span')).toHaveText(['Barkasse', '(Kasse)', '15 Buchungen'])
+  await expect(cash.getByText('(Kasse)', { exact: true })).toHaveCSS('font-weight', '400')
+  await expect(cash.locator('.helper')).toHaveText([
+    'Anfangsbestand am 01.01.2026 · 1.000,00 €',
+    'Zweckbindung JU · Jugend · 600,00 €',
+    'Budget 2026 · Sommerfest · 250,50 €'
+  ])
+  const bank = page.locator('.payment-account-card').filter({ has: page.getByText('Vereinskonto', { exact: true }) })
+  await expect(bank.locator('.helper')).toHaveText(['DE00 0000 0000 0000 0000 00'])
+})
+
 test('existing account opens with a read-only balance and previews an intentional correction', async ({ page }, info) => {
   await openSettings(page)
   await selectPane(page, 'paymentAccounts')

@@ -9371,6 +9371,20 @@ body:has(.local-invoice-scan) .app-main {
   border-top: 1px solid var(--border);
 }
 
+.tooltip-portal--scrollable {
+  pointer-events: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  max-width: min(390px, calc(100vw - 16px));
+}
+.booking-breakdown { min-width: min(235px, 70vw); }
+.booking-breakdown__group { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+.booking-breakdown__portion { padding: 3px 0 0 16px; color: var(--text-dim); }
+.booking-breakdown__bookmark { margin-right: 4px; vertical-align: -2px; color: var(--warning); }
+.booking-breakdown .tooltip-modal__row > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tooltip-modal__list + .booking-breakdown { margin-top: 10px; }
+
 .filter-totals-stat--balance.positive .filter-totals-stat__value { color: var(--success); }
 .filter-totals-stat--balance.negative .filter-totals-stat__value { color: var(--danger); }
 
@@ -11577,6 +11591,11 @@ button.dashboard-task-strip__item:hover {
   white-space: nowrap;
 }
 
+.payment-account-card__kind {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
 .payment-account-card__name {
   min-width: 0;
   overflow: hidden;
@@ -11589,6 +11608,11 @@ button.dashboard-task-strip__item:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.payment-account-card__details .payment-account-card__allocation {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .payment-account-card__archived {

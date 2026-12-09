@@ -1,3 +1,5 @@
+import { BookingClassificationBadges, openingsInPeriod } from '../../components/booking/BookingBreakdown'
+import type { BookingBreakdownRow } from '../../../../shared/bookingBreakdown'
 import BookingBalanceStat from '../../components/booking/BookingBalanceStat'
 import { useWorkYear } from '../../context/WorkYearContext'
 import { workYearRange } from '../../utils/workYear'
@@ -110,7 +112,7 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
         return () => { active = false; unsubscribe() }
     }, [])
     const [total, setTotal] = useState(0)
-    const [summary, setSummary] = useState<{ openingFilters?: React.ComponentProps<typeof OpeningBalanceRows>['filters']; byType: Array<{ key: string; gross: number }>; accounts?: { accountId: number | null; key: string; bookingNet?: number; color?: string | null }[]; cutoff?: string; accountId?: number } | null>(null)
+    const [summary, setSummary] = useState<{ openingPurposes?: BookingBreakdownRow[]; breakdown?: BookingBreakdownRow[]; classifications?: { key: string; color?: string | null; gross: number }[]; openingFilters?: React.ComponentProps<typeof OpeningBalanceRows>['filters']; byType: Array<{ key: string; gross: number }>; accounts?: { accountId: number | null; key: string; bookingNet?: number; color?: string | null }[]; cutoff?: string; accountId?: number } | null>(null)
     const [position, setPosition] = useState<{ cutoff: string; movementsFrom?: string; balances: CashBalance } | null>(null)
     const [selected, setSelected] = useState<BookingPlusRow | null>(null)
     const [loading, setLoading] = useState(true)
@@ -215,7 +217,7 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
     useEffect(() => {
         let alive = true
         if (balanceCutoff) {
-            void window.api.reports.cashBalance({ to: balanceCutoff, movementsFrom: workYear.movementsFrom }).then(balances => {
+            void window.api.reports.cashBalance({ includeEarmarks: true, to: balanceCutoff, movementsFrom: workYear.movementsFrom }).then(balances => {
                 if (alive) setPosition({ cutoff: balanceCutoff, movementsFrom: workYear.movementsFrom, balances })
             }).catch((cause: unknown) => { if (alive) { setPosition(null); console.error('Kontostand konnte nicht geladen werden.', cause) } })
         }
@@ -227,17 +229,18 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
         setLoading(true); setError('')
         void Promise.all([
             window.api.vouchers.list({ ...payload, limit, offset: (page - 1) * limit, sort, sortBy }),
-            stornoPairIds ? Promise.resolve(null) : window.api.reports.summary(payload)
+            window.api.reports.summary({ ...payload, breakdownBasis: 'voucher' })
         ]).then(([result, totals]) => {
             if (!alive) return
             const last = Math.max(1, Math.ceil(result.total / limit))
             if (page > last) { setPage(last); return }
             setRows(result.rows); setTotal(result.total)
-            // A pair contains at most two rows, so its totals can use the exact
-            // filtered result without requesting an unfiltered report summary.
             setSummary({
                 openingFilters: !stornoPairIds && !payload.type && !payload.sphere && !payload.primaryClassificationValueId && !payload.tag ? payload : undefined,
-                byType: totals?.byType ?? ['IN', 'OUT'].map(key => ({ key, gross: result.rows.filter(row => row.type === key).reduce((sum, row) => sum + row.grossAmount, 0) })),
+                openingPurposes: totals.openingPurposes,
+                breakdown: totals.breakdown,
+                classifications: totals.classificationProfile === 'GENERAL' ? totals.byPrimaryClassification : totals.bySphere,
+                byType: !stornoPairIds ? totals.byType : ['IN', 'OUT'].map(key => ({ key, gross: result.rows.filter(row => row.type === key).reduce((sum, row) => sum + row.grossAmount, 0) })),
                 accounts: totals?.byPaymentAccount?.filter(a => !payload.paymentAccountId || a.accountId === payload.paymentAccountId || a.bookingNet),
                 cutoff: balanceCutoff, accountId: payload.paymentAccountId
             })
@@ -502,7 +505,7 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
     )
     return <div className="bookings-plus bookings-plus--dense" data-tutorial="plus">
         <section className="bp-workspace">
-            <header className="bp-heading"><div><h1>Buchungen Plus</h1></div><div className="bp-heading-workspace"><ResponsiveSearch type="search" value={filters.q} onChange={value => update('q', value)} placeholder="Suche: #ID, Text, Datum …" title="Suche wie im Journal: #ID, Beschreibung, Partner oder Datum, z. B. Juni 2026" label="Buchungen suchen" />{showBookingDraftTabs && bookingDraftTabs.length > 0 && <div ref={draftTabsRef} className="booking-draft-tabs bp-draft-tabs" aria-label="Offene Buchungstabs">{bookingDraftTabs.map(draft => <div key={draft.id} className={`booking-draft-tab booking-draft-tab--type-${draft.type.toLowerCase()}${draft.isActive ? ' booking-draft-tab--active' : ''}${draft.isDetached ? ' booking-draft-tab--detached' : ''}`}><button type="button" className="booking-draft-tab__open" title={draft.title} onClick={() => onOpenBookingDraft?.(draft.id)}><span className="booking-draft-tab__label">{draft.label}</span>{draft.isDetached && <span className="booking-draft-tab__badge">abgedockt</span>}</button><button type="button" className="booking-draft-tab__close" aria-label={`${draft.label} schließen`} onClick={() => onCloseBookingDraft?.(draft.id)}><IconX size={14} /></button></div>)}</div>}</div><div className="bp-totals" aria-busy={loading} aria-label="Buchungssummen und Saldo"><RecentBookingsDropdown kind="IN" amount={!summary || error || invalidRange ? '—' : money.format(income)} payload={payload} revision={revision} invalidRange={invalidRange} fmtDate={fmtDate} onOpenVoucher={row => selectRow(row)} /><RecentBookingsDropdown kind="OUT" amount={!summary || error || invalidRange ? '—' : money.format(expense)} payload={payload} revision={revision} invalidRange={invalidRange} fmtDate={fmtDate} onOpenVoucher={row => selectRow(row)} /><BookingBalanceStat layout="plus" kind="period" income={income} expense={expense} accounts={summary?.accounts} filtered={!summary?.cutoff} pending={!summary || !!error || invalidRange} />
+            <header className="bp-heading"><div><h1>Buchungen Plus</h1></div><div className="bp-heading-workspace"><ResponsiveSearch type="search" value={filters.q} onChange={value => update('q', value)} placeholder="Suche: #ID, Text, Datum …" title="Suche wie im Journal: #ID, Beschreibung, Partner oder Datum, z. B. Juni 2026" label="Buchungen suchen" />{showBookingDraftTabs && bookingDraftTabs.length > 0 && <div ref={draftTabsRef} className="booking-draft-tabs bp-draft-tabs" aria-label="Offene Buchungstabs">{bookingDraftTabs.map(draft => <div key={draft.id} className={`booking-draft-tab booking-draft-tab--type-${draft.type.toLowerCase()}${draft.isActive ? ' booking-draft-tab--active' : ''}${draft.isDetached ? ' booking-draft-tab--detached' : ''}`}><button type="button" className="booking-draft-tab__open" title={draft.title} onClick={() => onOpenBookingDraft?.(draft.id)}><span className="booking-draft-tab__label">{draft.label}</span>{draft.isDetached && <span className="booking-draft-tab__badge">abgedockt</span>}</button><button type="button" className="booking-draft-tab__close" aria-label={`${draft.label} schließen`} onClick={() => onCloseBookingDraft?.(draft.id)}><IconX size={14} /></button></div>)}</div>}</div><div className="bp-totals" aria-busy={loading} aria-label="Buchungssummen und Saldo"><RecentBookingsDropdown kind="IN" openingPurposes={openingsInPeriod(summary?.openingPurposes, paymentAccounts, filters.from, filters.to)} amount={!summary || error || invalidRange ? '—' : money.format(income)} breakdown={!loading && !error && !invalidRange ? summary?.breakdown : undefined} payload={payload} revision={revision} invalidRange={invalidRange} fmtDate={fmtDate} onOpenVoucher={row => selectRow(row)} /><RecentBookingsDropdown kind="OUT" amount={!summary || error || invalidRange ? '—' : money.format(expense)} breakdown={!loading && !error && !invalidRange ? summary?.breakdown : undefined} payload={payload} revision={revision} invalidRange={invalidRange} fmtDate={fmtDate} onOpenVoucher={row => selectRow(row)} /><BookingBalanceStat layout="plus" kind="period" income={income} expense={expense} accounts={summary?.accounts} breakdown={summary?.breakdown} filtered={!summary?.cutoff} pending={!summary || !!error || invalidRange} />
                 {summary?.cutoff && <BookingBalanceStat layout="plus" kind="position" label={summary.accountId ? 'Kontostand' : 'Gesamtbestand'} date={fmtDate(summary.cutoff)} position={error || invalidRange ? undefined : accountPosition} />}</div></header>
             <div className="bp-toolbar">
                 <div className="bp-browse-tools">
@@ -515,6 +518,7 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
                 </div>
                 {showCreationActions && <div className="bp-invoice-tools"><button className="btn primary bp-new" onClick={onNewBooking}><IconPlus size={19} />Neue Buchung</button><InvoiceBatchControl variant="inline" onNewInvoice={onNewInvoice} onReview={onReviewInvoice} notify={batchNotify} paymentAccounts={paymentAccounts} /></div>}
             </div>
+            {!loading && !error && !invalidRange && summary?.classifications && <BookingClassificationBadges totals={summary.classifications} general={generalProfile} rows={summary.breakdown ?? []} />}
             <div className="booking-filter-summary" aria-label="Aktive Buchungsfilter">{hasActiveFilters && <span>Aktive Filter:</span>}{stornoPairIds && <button type="button" aria-label="Original + Storno: Filter entfernen" onClick={() => { setStornoPairIds(null); setPage(1) }}>Original + Storno <span aria-hidden="true">×</span></button>}{monthBadge && <button type="button" aria-label={`${monthBadge}: Filter entfernen`} onClick={clearDates}>{monthBadge} <span aria-hidden="true">×</span></button>}{activeFilterKeys.map(key => {
                 const color = activeFilterColors[key]
                 return <button type="button" key={key} style={color ? { background: color, borderColor: color, color: getContrastTextColor(color) } : undefined} aria-label={`${activeFilterLabels[key] || filters[key]}: Filter entfernen`} onClick={() => update(key, '')}>{key === 'account' && activePaymentAccount && paymentFilterIcon(activePaymentAccount, true)}{activeFilterLabels[key] || filters[key]} <span aria-hidden="true">×</span></button>

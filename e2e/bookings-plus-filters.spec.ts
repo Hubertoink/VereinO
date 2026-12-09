@@ -53,7 +53,11 @@ test.beforeAll(async () => {
         }},
         reports: { cashBalance: async ({ to }) => ({ BAR: -1400, BANK: 1276.13, accounts: [
           { id: 1, name: 'Bank', balance: to < '2026-01-01' ? 0 : 1276.13 }, { id: 2, name: 'Bar', balance: -1400 }
-        ] }), summary: async filter => ({ byType: filter.type ? [{ key: filter.type, gross: filter.type === 'IN' ? 350 : 100 }] : [{ key: 'IN', gross: 350 }, { key: 'OUT', gross: 100 }] }) }
+        ] }), summary: async filter => ({ openingPurposes: window.testOpeningPurposes, breakdown: [
+          { type: 'IN', accountId: 1, accountName: 'Bank', earmarkId: 3, earmarkName: 'Jugend', cents: 10000 },
+          { type: 'IN', accountId: 1, accountName: 'Bank', earmarkId: null, cents: 25000 },
+          { type: 'OUT', accountId: 1, accountName: 'Bank', earmarkId: 3, earmarkName: 'Jugend', cents: 10000 }
+        ].filter(row => !filter.type || row.type === filter.type), byType: filter.type ? [{ key: filter.type, gross: filter.type === 'IN' ? 350 : 100 }] : [{ key: 'IN', gross: 350 }, { key: 'OUT', gross: 100 }] }) }
       }
       function Harness() {
         const [visible, setVisible] = useState(true)
@@ -73,7 +77,7 @@ test.beforeAll(async () => {
     ` }, bundle: true, write: false, platform: 'browser', loader: { '.css': 'empty' },
     define: { 'process.env.NODE_ENV': '"production"' },
     plugins: [{ name: 'unrelated-widgets', setup(build) {
-      build.onResolve({ filter: /\/(AttachmentsModal|VoucherInfoModal|InvoiceBatchControl|ReceiptThumbnail|RecentBookingsDropdown)$/ }, args => ({ path: args.path, namespace: 'widget-stub' }))
+      build.onResolve({ filter: /\/(AttachmentsModal|VoucherInfoModal|InvoiceBatchControl|ReceiptThumbnail)$/ }, args => ({ path: args.path, namespace: 'widget-stub' }))
       build.onLoad({ filter: /.*/, namespace: 'widget-stub' }, () => ({ contents: 'export default function Widget() { return null }', loader: 'js' }))
     }}]
   })
@@ -85,18 +89,50 @@ test.beforeAll(async () => {
   styles += '\n' + sharedStyles.slice(sharedStyles.indexOf('.filter-dropdown {'), sharedStyles.indexOf('.filter-dropdown__grid {'))
 })
 
+test('Plus shows earmarks on hover and still opens recent vouchers on click', async ({ page }) => {
+  await page.setContent('<div id="root"></div>')
+  await page.addScriptTag({ content: script })
+  const income = page.getByRole('button', { name: 'Letzte 10 Einnahmen', exact: true })
+  await expect(income).toContainText('350,00')
+  await income.hover()
+  await expect(page.getByRole('tooltip')).toContainText(/Bank350,00.*Jugend100,00.*Nicht zweckgebunden250,00/)
+  await income.click()
+  await expect(page.getByRole('dialog', { name: 'Letzte 10 Einnahmen' })).toContainText('Einnahme Test')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+})
+
+test('January opening is excluded from the May income hover even with an unfiltered opening result', async ({ page }) => {
+  await page.setContent('<div id="root"></div>')
+  await page.evaluate(() => { (window as any).testOpeningPurposes = [{ accountId: 1, accountName: 'Bank', type: 'position', earmarkId: 3, earmarkName: 'Jugend', cents: 60000 }] })
+  await page.addScriptTag({ content: script })
+  const income = page.getByRole('button', { name: 'Letzte 10 Einnahmen', exact: true })
+  await page.evaluate(() => (window as any).filterBy({ from: '2026-01-01', to: '2026-01-31' }))
+  await income.hover()
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toContainText(/Jugend700,00/)
+  await page.evaluate(() => (window as any).filterBy({ from: '2026-05-01', to: '2026-05-31' }))
+  await expect(tip).toContainText(/Jugend100,00/)
+  await expect(tip).not.toContainText('Anfangsbestände')
+  await expect(tip.getByText('Jugend', { exact: true }).locator('svg')).toHaveCount(1)
+  await expect(tip.getByText('Nicht zweckgebunden', { exact: true }).locator('svg')).toHaveCount(0)
+})
+
 test('header reconciles overall and individual account balances and separates search results', async ({ page }) => {
   await page.setContent('<div id="root"></div>')
   await page.addScriptTag({ content: script })
   const totals = page.locator('.bp-totals')
   await expect(totals).toContainText('Gesamtbestand')
   await expect(totals).toContainText('-123,87')
+  await page.evaluate(() => (window as any).filterBy({ from: '2026-02-01', to: '2026-02-28' }))
+  await expect(totals).toContainText('Gesamtbestand · 2026-02-28')
+  await expect(page.locator('.journal-openings summary')).toContainText('Stichtag 01.01.2026')
   await page.evaluate(() => (window as any).filterBy({ account: '1', from: '2026-11-01', to: '2026-11-18' }))
   await expect(totals).toContainText('Kontostand · 2026-11-18')
   await expect(totals).toContainText('1.276,13')
   await page.evaluate(() => (window as any).filterBy({ account: '1', to: '2025-12-31' }))
   await expect(totals).toContainText('Kontostand · 2025-12-31')
-  await expect(totals.locator('strong').last()).toContainText('0,00')
+  await expect(page.locator('.journal-openings')).toHaveCount(0)
+  await expect(totals.locator('strong').last()).toHaveText('0,00 €')
   await page.evaluate(() => (window as any).filterBy({ account: '1', tag: 'Material' }))
   await expect(totals).toContainText('Buchungssaldo')
   await expect(totals).toContainText('250,00')

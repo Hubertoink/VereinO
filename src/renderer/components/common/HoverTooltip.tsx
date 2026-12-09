@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom'
 
 export type TooltipPlacement = 'bottom' | 'top'
 
+// A new trigger takes over immediately, including from a tooltip still waiting to open or close.
+let dismissActiveTooltip: (() => void) | null = null
+
 export type HoverTooltipRenderArgs<TElement extends HTMLElement> = {
   ref: (el: TElement | null) => void
   props: Pick<
     React.HTMLAttributes<TElement>,
-    'onMouseEnter' | 'onMouseLeave' | 'onFocus' | 'onBlur' | 'aria-describedby'
+    'onMouseEnter' | 'onMouseLeave' | 'onFocus' | 'onBlur' | 'onKeyDown' | 'aria-describedby'
   >
 }
 
@@ -19,6 +22,7 @@ export interface HoverTooltipProps<TElement extends HTMLElement = HTMLElement> {
   gap?: number
   margin?: number
   delayMs?: number
+  scrollable?: boolean
 }
 
 export default function HoverTooltip<TElement extends HTMLElement = HTMLElement>({
@@ -28,7 +32,8 @@ export default function HoverTooltip<TElement extends HTMLElement = HTMLElement>
   preferredPlacement = 'bottom',
   gap = 8,
   margin = 8,
-  delayMs = 0
+  delayMs = 0,
+  scrollable = false
 }: HoverTooltipProps<TElement>) {
   const tooltipId = useId()
   const [open, setOpen] = useState(false)
@@ -38,17 +43,6 @@ export default function HoverTooltip<TElement extends HTMLElement = HTMLElement>
   const closeTimeoutRef = useRef<number | null>(null)
   const [tooltipStyle, setTooltipStyle] = useState<React.CSSProperties>({ left: 0, top: 0 })
   const [placement, setPlacement] = useState<TooltipPlacement>(preferredPlacement)
-
-  useEffect(() => {
-    return () => {
-      if (openTimeoutRef.current != null) {
-        window.clearTimeout(openTimeoutRef.current)
-      }
-      if (closeTimeoutRef.current != null) {
-        window.clearTimeout(closeTimeoutRef.current)
-      }
-    }
-  }, [])
 
   const clearPendingTimers = useCallback(() => {
     if (openTimeoutRef.current != null) {
@@ -61,19 +55,37 @@ export default function HoverTooltip<TElement extends HTMLElement = HTMLElement>
     }
   }, [])
 
+  const dismiss = useCallback(() => {
+    clearPendingTimers()
+    setOpen(false)
+    if (dismissActiveTooltip === dismiss) dismissActiveTooltip = null
+  }, [clearPendingTimers])
+
+  const hasContent = Boolean(content)
+  useLayoutEffect(() => {
+    if (!hasContent) dismiss()
+    return () => {
+      clearPendingTimers()
+      if (dismissActiveTooltip === dismiss) dismissActiveTooltip = null
+    }
+  }, [hasContent, dismiss, clearPendingTimers])
+
   const handleOpen = useCallback(() => {
+    if (dismissActiveTooltip !== dismiss) dismissActiveTooltip?.()
+    dismissActiveTooltip = dismiss
     clearPendingTimers()
     if (delayMs > 0) {
       openTimeoutRef.current = window.setTimeout(() => setOpen(true), delayMs)
       return
     }
     setOpen(true)
-  }, [clearPendingTimers, delayMs])
+  }, [clearPendingTimers, delayMs, dismiss])
 
   const handleClose = useCallback(() => {
     clearPendingTimers()
-    setOpen(false)
-  }, [clearPendingTimers])
+    if (scrollable) closeTimeoutRef.current = window.setTimeout(dismiss, 180)
+    else dismiss()
+  }, [clearPendingTimers, scrollable, dismiss])
 
   const updateTooltipPosition = useCallback(() => {
     if (!content || !open) return
@@ -95,11 +107,16 @@ export default function HoverTooltip<TElement extends HTMLElement = HTMLElement>
       nextPlacement = topTop >= margin ? 'top' : 'bottom'
     }
 
-    const top = nextPlacement === 'bottom' ? bottomTop : topTop
+    const fitsBelow = window.innerHeight - bottomTop - margin
+    const fitsAbove = anchor.top - gap - margin
+    if (scrollable) nextPlacement = fitsBelow >= tip.height || fitsBelow >= fitsAbove ? 'bottom' : 'top'
+    const maxHeight = Math.max(0, nextPlacement === 'bottom' ? fitsBelow : fitsAbove)
+    const top = nextPlacement === 'bottom' ? bottomTop : scrollable ? anchor.top - gap - Math.min(tip.height, maxHeight) : topTop
 
     setPlacement(nextPlacement)
-    setTooltipStyle({ left, top })
-  }, [anchorEl, content, gap, margin, open, preferredPlacement])
+    const arrowX = Math.min(Math.max(anchor.left + anchor.width / 2 - left, 12), tip.width - 12)
+    setTooltipStyle({ left, top, '--tooltip-arrow-x': `${arrowX}px`, ...(scrollable && { maxHeight }) } as React.CSSProperties)
+  }, [anchorEl, content, gap, margin, open, preferredPlacement, scrollable])
 
   useLayoutEffect(() => {
     if (!content || !open) return
@@ -124,13 +141,13 @@ export default function HoverTooltip<TElement extends HTMLElement = HTMLElement>
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        setOpen(false)
+        dismiss()
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open])
+  }, [open, dismiss])
 
   if (!content) {
     return <>{children({ ref: setAnchorEl, props: {} })}</>
@@ -143,7 +160,16 @@ export default function HoverTooltip<TElement extends HTMLElement = HTMLElement>
       onMouseEnter: handleOpen,
       onMouseLeave: handleClose,
       onFocus: handleOpen,
-      onBlur: handleClose
+      onBlur: event => {
+        if (tooltipRef.current?.contains(event.relatedTarget as Node | null)) return
+        dismiss()
+      },
+      onKeyDown: event => {
+        const tip = tooltipRef.current
+        if (!scrollable || !tip || tip.scrollHeight <= tip.clientHeight) return
+        const step = { ArrowDown: 32, ArrowUp: -32, PageDown: tip.clientHeight, PageUp: -tip.clientHeight }[event.key]
+        if (step) { event.preventDefault(); tip.scrollBy(0, step) }
+      }
     }
   }
 
@@ -155,7 +181,12 @@ export default function HoverTooltip<TElement extends HTMLElement = HTMLElement>
           <div
             ref={tooltipRef}
             id={tooltipId}
-            className={`tooltip-portal tooltip-portal--${placement}${className ? ` ${className}` : ''}`}
+            className={`tooltip-portal tooltip-portal--${placement}${scrollable ? ' tooltip-portal--scrollable' : ''}${className ? ` ${className}` : ''}`}
+            onMouseEnter={scrollable ? clearPendingTimers : undefined}
+            onMouseLeave={scrollable ? handleClose : undefined}
+            onFocus={scrollable ? clearPendingTimers : undefined}
+            onBlur={scrollable ? handleClose : undefined}
+            tabIndex={scrollable ? 0 : undefined}
             style={tooltipStyle}
             role="tooltip"
           >

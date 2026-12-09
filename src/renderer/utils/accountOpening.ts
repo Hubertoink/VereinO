@@ -9,6 +9,11 @@ export function openingLabel(account?: OpeningFields) {
   return `Anfangsbestand am ${germanDate.format(new Date(account.openingDate + 'T12:00:00'))} · ${currency.format(account.openingCents / 100)}`
 }
 
+export function openingAllocationLabel(row: OpeningAllocation, openingCents: number, name?: string) {
+  const kind = row.kind === 'budget' ? 'Budget' : 'Zweckbindung'
+  return `${kind} ${name || '#' + row.id} · ${currency.format(Math.sign(openingCents) * row.amountCents / 100)}`
+}
+
 export type OpeningDraft = { amount: string; date: string; allocations?: OpeningAllocation[] }
 export const openingHint = 'Trage den Kontostand vor der ersten Buchung am Stichtag ein. Ohne Angabe gilt 0 €. Ist der Startbetrag bereits als Buchung erfasst, lass das Feld leer, damit er nur einmal zählt.'
 
