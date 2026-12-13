@@ -68,6 +68,15 @@ export function candidateSourceLabel(candidate: TAiBookingCandidate) {
   return candidate.source?.label || candidate.source?.fileName || null
 }
 
+export function invoiceReviewFile(job: TAiJobsGetOutput, candidate: TAiBookingCandidate) {
+  if (job.status !== 'NEEDS_REVIEW' || isCandidateApproved(candidate, job)) return
+  const file = candidate.source?.fileName
+    ? job.files.find(item => item.fileName === candidate.source?.fileName)
+    : job.files.length === 1 ? job.files[0] : undefined
+  if (!file?.dataBase64 || file.size > 25 * 1024 * 1024) return
+  if (/\.(pdf|png|jpe?g|webp)$/i.test(file.fileName) || /^(application\/pdf|image\/(png|jpeg|webp))$/i.test(file.mimeType || '')) return file
+}
+
 export function candidateSourceStateLabel(candidate: TAiBookingCandidate, job: TAiJobsGetOutput) {
   return isCandidateApproved(candidate, job) ? 'Gebucht' : 'Offen'
 }

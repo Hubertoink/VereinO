@@ -1,8 +1,20 @@
 import type { AiProviderId } from '../../../../shared/aiProviders'
-import { attachmentAccept } from './aiAttachments'
+import { attachmentAccept, type AiAttachmentPreview } from './aiAttachments'
 import type React from 'react'
+import { IconArrowUp, IconPlus, IconSparkles } from '@tabler/icons-react'
+import { AiAttachmentStack } from './AiAttachmentStack'
+import { AiWaveBackground } from '../../components/layout/AiWaveBackground'
 
-type AttachmentPreview = { key: string; name: string; url: string | null; badge: string }
+const PROMPT_EXAMPLES = [
+  'Lies diese Rechnung aus und erstelle einen Buchungsvorschlag.',
+  'Schreibe eine Einladung an alle Mitglieder für das Sommerfest.',
+  'Prüfe offene Bankimport-Belege und schlage Zuordnungen vor.',
+  'Welche Tags und Kategorien haben wir angelegt?',
+  'Exportiere einen Controllingbericht für das Jahr 2026 als PDF.',
+  'Setze bei allen aktiven Mitgliedern den Beitrag auf 20 € monatlich.',
+  'Prüfe diese Exceldatei und bereite einen Importvorschlag vor.'
+]
+
 type MentionOption = {
   id: string
   label: string
@@ -18,7 +30,7 @@ type Props = {
   busy: boolean
   prompt: string
   files: File[]
-  filePreviews: AttachmentPreview[]
+  filePreviews: AiAttachmentPreview[]
   visibleMentions: MentionOption[]
   isDraggingFiles: boolean
   promptInputRef: React.RefObject<HTMLTextAreaElement>
@@ -59,30 +71,27 @@ export function AiComposer({
   onDrop
 }: Props) {
   return (
-    <section className={`card ai-composer-card ${placement === 'followup' ? 'ai-composer-card--followup' : ''}`}>
-      {filePreviews.length > 0 && (
-        <div className="ai-attachment-strip">
-          {filePreviews.map((file) => (
-            <span key={file.key} className="ai-attachment-preview">
-              <button className="ai-attachment-remove" type="button" onClick={() => onRemoveFile(file.key)} aria-label={`${file.name} entfernen`}>×</button>
-              {file.url ? <img src={file.url} alt={file.name} /> : <i aria-hidden="true">{file.badge}</i>}
-              <strong>{file.name}</strong>
-            </span>
-          ))}
-        </div>
-      )}
+    <section className={`ai-wave-panel ai-composer-card ai-composer-card--${placement}`} data-busy={busy} aria-label="Nachricht verfassen">
+      <AiWaveBackground variant="panel" running={busy} />
+      <header className="ai-welcome" hidden={placement === 'followup'}>
+        <IconSparkles size={23} aria-hidden="true" />
+        <h2>Schön, dich zu sehen. Was möchtest du erledigen?</h2>
+      </header>
+      {!!filePreviews.length && <AiAttachmentStack files={filePreviews} onRemove={onRemoveFile} />}
       <div className={`ai-prompt-box ${busy ? 'is-busy' : ''} ${isDraggingFiles ? 'is-dragover' : ''}`} aria-busy={busy} onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
-        {!busy && <button className="btn ai-icon-btn" type="button" onClick={() => fileInputRef.current?.click()} aria-label="Anhänge hinzufügen">+</button>}
+        <button className="ai-attach-btn" type="button" disabled={busy} onClick={() => fileInputRef.current?.click()} aria-label="Anhänge hinzufügen" title="Anhänge hinzufügen"><IconPlus size={18} aria-hidden="true" /></button>
         <textarea
           ref={promptInputRef}
-          className="input ai-prompt-input"
+          className="ai-prompt-input"
+          aria-label="Nachricht"
+          rows={1}
           value={prompt}
           disabled={busy}
           onChange={(event) => onPromptChange(event.target.value, event.target.selectionStart || 0)}
           onClick={onCursorSync}
           onKeyUp={onCursorSync}
           onSelect={onCursorSync}
-          placeholder={placement === 'followup' ? 'Nachfrage oder nächste Aufgabe...' : 'Was möchtest du erledigen?'}
+          placeholder={busy ? 'Anfrage wird bearbeitet …' : placement === 'followup' ? 'Nachfrage oder nächste Aufgabe...' : 'Was möchtest du erledigen?'}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey && !(event.nativeEvent as any).isComposing) {
               event.preventDefault()
@@ -94,8 +103,16 @@ export function AiComposer({
           {visibleMentions.map((option) => <button key={option.id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onInsertMention(option)}><span>{option.scope}</span><strong>@{option.insert}</strong><small>{option.description}</small></button>)}
         </div>}
         {!busy && isDraggingFiles && <div className="ai-prompt-drop-hint" aria-hidden="true">Dateien hier ablegen, um sie an die Anfrage anzuhängen</div>}
-        <button className="btn primary ai-send-btn" type="button" disabled={busy || (!prompt.trim() && !files.length)} onClick={onSubmit}>{busy ? <span className="ai-send-spinner" aria-hidden="true" /> : 'Senden'}</button>
+        <button className="ai-send-btn" type="button" aria-label="Senden" title="Senden" disabled={busy || (!prompt.trim() && !files.length)} onClick={onSubmit}>
+          {busy ? <span className="ai-send-spinner" aria-hidden="true" /> : <IconArrowUp size={20} aria-hidden="true" />}
+        </button>
         <input ref={fileInputRef} type="file" multiple accept={attachmentAccept(provider)} hidden onChange={(event) => { onAppendFiles(event.target.files); event.target.value = '' }} />
+      </div>
+      <div className="ai-prompt-examples" hidden={placement === 'followup'}>
+        {PROMPT_EXAMPLES.map(example => <button key={example} type="button" disabled={placement === 'followup'} onClick={() => {
+          onPromptChange(example, example.length)
+          promptInputRef.current?.focus()
+        }}>{example}</button>)}
       </div>
     </section>
   )

@@ -3,7 +3,8 @@ const movement = 73
 const waves = {
   navigation: { angle: 24, phase: 0, period: 3300 },
   booking: { angle: -14, phase: 0.6, period: 3700 },
-  batch: { angle: 12, phase: -0.95, period: 3100 }
+  batch: { angle: 12, phase: -0.95, period: 3100 },
+  panel: { angle: -12, phase: 0.4, period: 6200 }
 }
 export type WaveVariant = keyof typeof waves
 
@@ -51,10 +52,11 @@ function grainTiles() {
   })
 }
 
-export function attachButton(host: HTMLElement, compact: boolean, variant: WaveVariant) {
+export function attachWave(host: HTMLElement, compact: boolean, variant: WaveVariant) {
   const wave = waves[variant]
-  const width = compact ? 66 : 196
-  const height = 66
+  const panel = variant === 'panel'
+  const width = panel ? 640 : compact ? 66 : 196
+  const height = panel ? 256 : 66
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
   const canvas = makeCanvas(Math.round(width * ratio), Math.round(height * ratio))
   host.append(canvas)
@@ -65,18 +67,19 @@ export function attachButton(host: HTMLElement, compact: boolean, variant: WaveV
   let texture = liquidTexture(accent)
   const noise = grainTiles().map(tile => ctx.createPattern(tile, 'repeat')!)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const button = host.closest('button')!
+  const button = host.closest('button')
   let frame = 0
   let previous = 0
   let elapsed = 0
   let running = false
-  let hovered = button.matches(':hover') && matchMedia('(any-hover: hover)').matches
+  let hovered = !!button?.matches(':hover') && matchMedia('(any-hover: hover)').matches
   let visible = true
 
   function draw() {
     const phase = wave.phase + elapsed * 2 * Math.PI / wave.period
     ctx.save()
     ctx.translate(width / 2, height / 2)
+    if (panel) ctx.scale(width / 220, height / 136)
     ctx.rotate(wave.angle * Math.PI / 180 + Math.sin(phase / 2) * movement * 0.002)
     ctx.drawImage(texture, -158 + Math.sin(phase) * movement * 0.26,
       -158 + Math.cos(phase) * movement * 0.18, 316, 316)
@@ -113,9 +116,9 @@ export function attachButton(host: HTMLElement, compact: boolean, variant: WaveV
     hovered = false
     sync()
   }
-  button.addEventListener('pointerenter', onPointerEnter)
-  button.addEventListener('pointerleave', onPointerLeave)
-  button.addEventListener('pointercancel', onPointerLeave)
+  button?.addEventListener('pointerenter', onPointerEnter)
+  button?.addEventListener('pointerleave', onPointerLeave)
+  button?.addEventListener('pointercancel', onPointerLeave)
 
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
@@ -146,9 +149,9 @@ export function attachButton(host: HTMLElement, compact: boolean, variant: WaveV
       cancelAnimationFrame(frame)
       observer.disconnect()
       themeObserver.disconnect()
-      button.removeEventListener('pointerenter', onPointerEnter)
-      button.removeEventListener('pointerleave', onPointerLeave)
-      button.removeEventListener('pointercancel', onPointerLeave)
+      button?.removeEventListener('pointerenter', onPointerEnter)
+      button?.removeEventListener('pointerleave', onPointerLeave)
+      button?.removeEventListener('pointercancel', onPointerLeave)
       reduced.removeEventListener('change', sync)
       document.removeEventListener('visibilitychange', sync)
       canvas.remove()
@@ -156,4 +159,4 @@ export function attachButton(host: HTMLElement, compact: boolean, variant: WaveV
   }
 }
 
-export type ButtonController = ReturnType<typeof attachButton>
+export type WaveController = ReturnType<typeof attachWave>

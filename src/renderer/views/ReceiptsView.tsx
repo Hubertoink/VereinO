@@ -154,14 +154,11 @@ export default function ReceiptsView({ openVoucher, onVoucherOpened }: { openVou
                 </div>
             )}
             {!loading && !error && rows.length === 0 && (
-                <div className="receipts-empty" style={{ padding: 16, marginTop: 12 }}>
-                    <div style={{ display: 'grid', gap: 6 }}>
-                        <div><strong>Keine Belege gefunden</strong></div>
-                        <div className="helper">Es wurden noch keine Dateien an Buchungen angehängt. Du kannst in „Buchungen" Belege hinzufügen oder neue Buchungen anlegen.</div>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                            <button className="btn" onClick={() => (window as any).scrollTo?.(0,0) || null}>Nach oben</button>
-                            <button className="btn primary" onClick={() => (document.querySelector('.fab-buchung') as HTMLButtonElement | null)?.click?.()}>+ Buchung</button>
-                        </div>
+                <div className="receipts-empty">
+                    <strong>Keine Belege gefunden</strong>
+                    <div className="helper">Du kannst in „Buchungen“ Belege an bestehende Buchungen anhängen oder eine neue Buchung anlegen.</div>
+                    <div>
+                        <button className="btn primary" onClick={() => (document.querySelector('.fab-buchung') as HTMLButtonElement | null)?.click?.()}>+ Buchung</button>
                     </div>
                 </div>
             )}

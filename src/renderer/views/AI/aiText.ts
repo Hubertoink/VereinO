@@ -39,6 +39,7 @@ export function statusLabel(status: string) {
 }
 
 export function typeLabel(type: string) {
+  if (type === 'CHAT') return 'KI-Antwort'
   if (type === 'BOOKING_FROM_DOCUMENTS') return 'Beleganalyse'
   if (type === 'MEMBER_TEXT') return 'Mitgliedertext'
   if (type === 'REPORT_TEXT') return 'Berichtstext'

@@ -1606,12 +1606,15 @@ export function ensureBankImportTables(db: DB) {
   }
 }
 
+const aiJobTypeColumn = "type TEXT NOT NULL DEFAULT 'CHAT' CHECK(type IN ('BOOKING_FROM_DOCUMENTS', 'CHAT', 'MEMBER_TEXT', 'REPORT_TEXT'))"
+
 export function ensureAiTables(db: DB) {
+  let table: { sql: string } | undefined
   try {
     db.exec(`
       CREATE TABLE IF NOT EXISTS ai_jobs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        type TEXT NOT NULL CHECK(type IN ('BOOKING_FROM_DOCUMENTS', 'MEMBER_TEXT', 'REPORT_TEXT')),
+        ${aiJobTypeColumn},
         status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT', 'QUEUED', 'PROCESSING', 'NEEDS_REVIEW', 'APPROVED', 'REJECTED', 'FAILED')),
         title TEXT,
         prompt TEXT,
@@ -1699,8 +1702,26 @@ export function ensureAiTables(db: DB) {
       CREATE INDEX IF NOT EXISTS idx_ai_agent_auto_rules_enabled_kind ON ai_agent_auto_rules(enabled, draft_kind);
     `)
     try { db.prepare('ALTER TABLE ai_jobs ADD COLUMN usage_json TEXT').run() } catch { }
+    table = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='ai_jobs'").get() as typeof table
   } catch {
     // Base tables may not exist before the regular migrations run.
+    return
+  }
+  if (table && !table.sql.includes("'CHAT'")) {
+    // Replace just the constrained column. Dropping ai_jobs would cascade to files and results.
+    db.exec('SAVEPOINT ai_chat_type')
+    try {
+      db.exec(`
+        ALTER TABLE ai_jobs RENAME COLUMN type TO previous_type;
+        ALTER TABLE ai_jobs ADD COLUMN ${aiJobTypeColumn};
+        UPDATE ai_jobs SET type = previous_type;
+        ALTER TABLE ai_jobs DROP COLUMN previous_type;
+        RELEASE ai_chat_type;
+      `)
+    } catch (error) {
+      db.exec('ROLLBACK TO ai_chat_type; RELEASE ai_chat_type')
+      throw error
+    }
   }
 }
 

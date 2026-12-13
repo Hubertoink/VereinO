@@ -2,7 +2,7 @@ import type { LocalInvoiceScanResult } from '../components/modals/LocalInvoiceSc
 import type { QA } from '../hooks/useQuickAdd'
 import { invoiceDescription } from './invoiceDescription'
 
-export function scannedInvoiceToBooking(result: LocalInvoiceScanResult):
+export function scannedInvoiceToBooking(result: LocalInvoiceScanResult, options?: { allowMissingSupplier: boolean }):
   | { initial: { qa: QA; files: File[] }; missing?: never }
   | { missing: string[]; initial?: never } {
   const clean = String(result.fields.grossAmount || '').replace(/[^0-9,.-]/g, '')
@@ -14,7 +14,8 @@ export function scannedInvoiceToBooking(result: LocalInvoiceScanResult):
   const grossAmount = Number.isFinite(parsedAmount) ? Math.round(parsedAmount * 100) / 100 : 0
   const missing = [
     !result.fields.invoiceDate && 'Rechnungsdatum',
-    !result.fields.supplier.trim() && 'Lieferant',
+    !options?.allowMissingSupplier && !result.fields.supplier.trim() && 'Lieferant',
+    options?.allowMissingSupplier && !result.fields.supplier.trim() && !result.fields.description.trim() && 'Beschreibung',
     grossAmount <= 0 && 'Bruttobetrag'
   ].filter(Boolean) as string[]
   if (missing.length) return { missing }
@@ -35,7 +36,7 @@ export function scannedInvoiceToBooking(result: LocalInvoiceScanResult):
         primaryClassificationValueId: result.bookingMeta.primaryClassificationValueId ?? undefined,
         mode: 'GROSS',
         grossAmount,
-        vatRate: 0,
+        vatRate: result.bookingMeta.vatRate ?? 0,
         description: invoiceDescription(result.fields.description.trim() || result.fields.supplier.trim(), result.fields.invoiceNumber),
         counterparty: result.fields.supplier.trim() || null,
         partyId: result.partyId,

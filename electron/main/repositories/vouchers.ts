@@ -858,7 +858,7 @@ function appendBatchVoucherFilters(wh: string[], args: any[], params: BatchVouch
         args.push(params.filterBudgetId, params.filterBudgetId)
     }
     if (params.tag) {
-        wh.push('EXISTS (SELECT 1 FROM voucher_tags vt JOIN tags t ON t.id = vt.tag_id WHERE vt.voucher_id = vouchers.id AND lower(t.name) = lower(?))')
+        wh.push('EXISTS (SELECT 1 FROM voucher_tags vt JOIN tags t ON t.id = vt.tag_id WHERE vt.voucher_id = vouchers.id AND t.name = ?)')
         args.push(params.tag)
     }
 }
@@ -929,15 +929,15 @@ export function batchAssignTags(params: BatchVoucherFilterParams & {
     }
     if (!tagIds.length) return { updated: 0 }
     const stmt = d.prepare('INSERT OR IGNORE INTO voucher_tags(voucher_id, tag_id) VALUES (?, ?)')
-    let count = 0
+    let updated = 0
     for (const vid of ids) {
+        let changed = false
         for (const tid of tagIds) {
             const r = stmt.run(vid, tid)
-            count += Number(r.changes || 0)
+            if (r.changes) changed = true
         }
+        if (changed) updated++
     }
-    // updated = number of vouchers touched (approximate: unique vids with at least one insert)
-    const updated = ids.length
 
     // Log batch assignment to audit
     if (updated > 0) {

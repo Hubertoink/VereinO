@@ -1,5 +1,6 @@
 import { registerJournalHandlers } from './journal'
 import { assertPublicSetting } from '../services/aiCredentials'
+import { resolveAiMasterData } from '../services/aiMasterData'
 import { aiActivity, isAiRunning, withAiActivity } from '../services/aiActivity'
 import { MemberHistoryInput, MemberHistoryOutput } from '../../../shared/memberHistory'
 import { getMemberHistory } from '../repositories/memberHistory'
@@ -1208,7 +1209,6 @@ export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
           })
         }
       }
-      const { resolveAiMasterData } = await import('../services/aiMasterData')
       if (getDb() !== reviewDb) throw new Error('Die Organisation wurde während der KI-Prüfung gewechselt. Bitte erneut prüfen.')
       for (const suggestion of suggestions) {
         if (suggestion.action !== 'CREATE_BOOKING' || !suggestion.bookingCandidate) continue
@@ -1261,7 +1261,6 @@ export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
           context,
           model: initial.model
         })
-        const { resolveAiMasterData } = await import('../services/aiMasterData')
         if (getDb() !== analysisDb) throw new Error('Die Organisation wurde während der KI-Prüfung gewechselt. Bitte erneut prüfen.')
         const sourceNormalizedResult = normalizeAiCandidateSources(initial.files, {
           ...analyzed.result, candidates: analyzed.result.candidates.map(candidate => resolveAiMasterData(candidate))
@@ -1280,7 +1279,7 @@ export function registerIpcHandlers(options: RegisterIpcHandlersOptions = {}) {
         return AiJobsProcessOutput.parse(processed)
       }
       const generated = await generateAiText({
-        type: initial.type === 'REPORT_TEXT' ? 'REPORT_TEXT' : 'MEMBER_MESSAGE',
+        type: initial.type === 'MEMBER_TEXT' ? 'MEMBER_MESSAGE' : initial.type,
         prompt: initial.prompt || initial.title || '',
         model: initial.model || undefined,
         context: buildAiContext(),

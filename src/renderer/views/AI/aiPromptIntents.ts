@@ -1,4 +1,4 @@
-import type { TAiActionPlan, TAiTextGenerateInput, TReportsExportInput } from '../../../../electron/main/ipc/schemas'
+import type { TAiActionPlan, TAiJobType, TReportsExportInput } from '../../../../electron/main/ipc/schemas'
 import type { TagRow } from './aiViewTypes'
 import { isoDate, normalizeLookup, wantsBookingFromFiles } from './aiText'
 import { findPlanChange, findPlanFilter, planItemValue, planValueList, planValueString } from './aiPlanDomain'
@@ -40,18 +40,21 @@ export function voucherTagPromptFromPlan(plan: TAiActionPlan, fallbackPrompt: st
   return fallbackPrompt
 }
 
-export function routeTextType(prompt: string): TAiTextGenerateInput['type'] {
-  const normalized = prompt.toLowerCase()
-  if (
-    /(bericht|report|kassier|jahres|finanz|auswertung|einnahm|ausgab|saldo|bilanz|umsatz|gewinn|verlust|tag|tags|kategorie|kategorien|stammdaten|konto|konten|budget|budgets)/.test(
-      normalized
-    )
-  )
-    return 'REPORT_TEXT'
-  if (/(mitglied|info|nachricht|mail|email|einladung|veranstaltung|fest)/.test(normalized)) {
-    return normalized.includes('einladung') ? 'INVITATION' : 'MEMBER_MESSAGE'
-  }
-  return 'MEMBER_MESSAGE'
+// Classify only the current message. Earlier drafts and tool data are context, not writing requests.
+export function routeTextType(userPrompt: string): Exclude<TAiJobType, 'BOOKING_FROM_DOCUMENTS'> {
+  const text = normalizeLookup(userPrompt)
+  const command = /^(?:bitte )?(?:schreibe?|verfasse?|formuliere?|erstelle?|erzeuge?|mache?|entwirf|uberarbeite|ich brauche|ich mochte) /
+  const polite = /^(?:kannst|konntest|wurdest) du /
+  const draftVerb = /\b(nicht )?(?:schreiben|verfassen|formulieren|erstellen|erzeugen|machen|entwerfen|uberarbeiten)\b/.exec(text)
+  if (draftVerb?.[1] || (polite.test(text) && !draftVerb)) return 'CHAT'
+  if (!command.test(text) && !/^bitte | bitte$/.test(text) && !draftVerb) return 'CHAT'
+
+  // Match the requested document, not a source mentioned later ("eine Übersicht zum Jahresbericht").
+  const object = text.replace(command, '').replace(polite, '')
+    .replace(/^(?:(?:mir|uns|bitte|doch|mal|nun|noch|daraus|dazu|als|ein(?:e|en)?|den|die|unseren?|kurzen?|neuen?|ausfuhrlichen?|sachlichen?) )+/, '')
+  if (/^(?:\w*bericht(?:stext)?|\w*report)\b/.test(object)) return 'REPORT_TEXT'
+  if (/^(?:einladung|nachricht|e mail|email|mail|rundschreiben|mitgliederbrief|brief)\b/.test(object)) return 'MEMBER_TEXT'
+  return 'CHAT'
 }
 
 export function isVereinRelevantPrompt(prompt: string) {

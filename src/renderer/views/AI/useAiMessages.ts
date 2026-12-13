@@ -26,7 +26,7 @@ export function useAiMessages(initialMessages: AiMessage[] = []) {
       streamedLength = Math.min(fullBody.length, streamedLength + charsPerTick)
       setMessages((current) =>
         current.map((item) =>
-          item.id === id
+          item.id === id && item.body === fullBody
             ? {
                 ...item,
                 displayBody: fullBody.slice(0, streamedLength),

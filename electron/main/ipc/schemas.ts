@@ -474,6 +474,7 @@ export const VouchersBatchAssignTagsInput = z.object({
   paymentMethod: PaymentMethod.optional(),
   paymentAccountId: z.number().nullable().optional(),
   sphere: Sphere.optional(),
+  primaryClassificationValueId: z.number().int().positive().optional(),
   type: VoucherType.optional(),
   from: z.string().optional(),
   to: z.string().optional(),

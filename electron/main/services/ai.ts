@@ -27,8 +27,10 @@ import {
   type TAiBankImportReviewResult,
   type TAiBookingAnalysisResult,
   type TAiInvoiceExtractionResult,
-  type TAiTextDraftResult
+  type TAiTextDraftResult,
+  type TAiTextGenerateInput
 } from '../ipc/schemas'
+import { chatAnswerInstruction } from './aiAgentInstructions'
 import { aiKeySetting, aiKeyStorage, migratedPlainKey, readAiKey, storeAiKey } from './aiCredentials'
 import { getSetting, setSetting, settingsScope } from './settings'
 import { normalizeInvoicePacketGroups } from './invoicePacketSegmentation'
@@ -1094,6 +1096,7 @@ export async function analyzeBookingDocuments(input: {
     'Extrahiere aus den angehaengten Belegen, Rechnungen oder Tabellen Buchungsvorschlaege fuer VereinO.',
     'Jede angehaengte Quelle ist eine eigenstaendige Quelleinheit. Mehrseitige PDFs wurden vorab seitenweise getrennt.',
     'Vermische niemals Inhalte aus verschiedenen Quelleinheiten in einem Kandidaten.',
+    'Gib pro Kandidat in fieldSources nur wortgetreue Fundstellen der zugehörigen Originalseite an. Verwende invoiceDate für das gedruckte Rechnungsdatum, grossAmount für den Bruttobetrag, supplier für den Aussteller und description für den Originalposten. Behalte Datumsformat und Vorzeichen bei. Keine Fundstelle für berechnete oder vermutete Werte.',
     'Setze fuer jeden Kandidaten source.fileName exakt auf den Originaldateinamen aus der Quellenliste.',
     'Wenn eine Quelle aus einer PDF-Seite stammt, setze source.pageNumber und source.pageCount passend zur Quellenliste.',
     'Wenn eine Quelle genau einen einzelnen Beleg oder Kassenbon enthaelt, erzeuge dafuer genau einen Kandidaten.',
@@ -1601,7 +1604,7 @@ export async function planAiAction(input: {
 }
 
 export async function generateAiText(input: {
-  type: 'INVITATION' | 'MEMBER_MESSAGE' | 'REPORT_TEXT'
+  type: TAiTextGenerateInput['type']
   prompt: string
   tone?: string
   audience?: string
@@ -1621,12 +1624,13 @@ export async function generateAiText(input: {
   }
   const settings = getAiSettings()
   const model = input.model || settings.textModel
-  const taskLabel =
-    input.type === 'INVITATION'
-      ? 'Einladung oder Ankuendigung fuer Vereinsmitglieder'
-      : input.type === 'MEMBER_MESSAGE'
-        ? 'Mitgliederkommunikation'
-        : 'Berichtstext fuer Kassierbericht oder Vereinsbericht'
+  const taskLabel = {
+    CHAT: chatAnswerInstruction,
+    INVITATION: 'Schreibe eine Einladung oder Ankündigung.',
+    MEMBER_MESSAGE: 'Verfasse die gewünschte Mitgliederkommunikation.',
+    REPORT_TEXT: 'Verfasse den gewünschten Berichtstext sachlich und ohne Briefanrede oder Grußformel.'
+  }[input.type]
+  const audience = input.audience || (input.type === 'INVITATION' || input.type === 'MEMBER_MESSAGE' ? 'Vereinsmitglieder' : undefined)
   const response = await createAiResponse({
     model,
     reasoning: { effort: 'low' },
@@ -1641,8 +1645,8 @@ export async function generateAiText(input: {
           {
             type: 'input_text',
             text: [
-              `Aufgabe: ${taskLabel}.`,
-              `Zielgruppe: ${input.audience || 'Vereinsmitglieder'}.`,
+              `Aufgabe: ${taskLabel}`,
+              audience ? `Zielgruppe: ${audience}.` : '',
               `Ton: ${input.tone || 'freundlich, klar, professionell'}.`,
               'Du bist die VereinO KI und hilfst ausschliesslich bei Vereinsverwaltung, Vereinsfinanzen, Mitgliedern, Belegen, Bankimport, Beitragen, Spenden, Einladungen und Reports.',
               'Wenn die Anfrage keinen Bezug zu VereinO oder Vereinsfragen hat, lehne sie kurz ab und verweise auf VereinO-Aufgaben.',

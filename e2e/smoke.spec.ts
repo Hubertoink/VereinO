@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { PDFDocument } from 'pdf-lib'
 
 import { initializeExistingOrganization } from './fixtures/initializedOrganization'
 
@@ -142,6 +143,18 @@ test.afterEach(async () => {
   if (userDataDir) {
     await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => undefined)
   }
+})
+
+test('empty receipts show the booking action without extra dividers', async ({}, info) => {
+  await page.getByRole('button', { name: 'Belege', exact: true }).click()
+  const receipts = page.locator('.receipts-container')
+  await expect(receipts.locator('.receipts-empty')).toBeVisible()
+  await expect(receipts.getByRole('button', { name: '+ Buchung' })).toBeVisible()
+  for (const element of [receipts, receipts.locator('header'), receipts.locator('.receipts-empty')]) {
+    await expect(element).toHaveCSS('border-bottom-width', '0px')
+    await expect(element).toHaveCSS('border-top-width', '0px')
+  }
+  await receipts.screenshot({ path: info.outputPath('empty-receipts.png') })
 })
 
 test('lists older receipts across all pages and counts vouchers with multiple attachments once', async () => {
@@ -302,6 +315,251 @@ test('starts a fresh AI conversation after restarting the app', async () => {
   await expect(page.locator('.ai-message')).toHaveCount(0)
   // Persisted legacy messages must not be restored on the new app launch.
   expect(await page.evaluate((storageKey) => localStorage.getItem(storageKey), key)).toContain(marker)
+})
+
+test('AI composer grows for multiline input and keeps one field through sending and follow-up', async ({}, info) => {
+  await page.evaluate(async () => {
+    const { value } = await window.api.settings.get<string[]>({ key: 'ui.visibleNavItems' })
+    await window.api.settings.set({ key: 'ui.visibleNavItems', value: [...(value || []), 'KI'] })
+    await window.api.ai.settings.set({ apiKey: 'fixture-no-network' })
+  })
+  await electronApp.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('ai.agent.run')
+    ipcMain.handle('ai.agent.run', async () => {
+      await new Promise(resolve => ipcMain.once('test:finish-chat', resolve))
+      return { sessionId: 'composer-test', answer: 'Auswertung abgeschlossen.\n\n| Bereich | Farbe |\n| --- | --- |\n| Sport | Blau |', drafts: [], trace: [], toolCalls: [] }
+    })
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'KI', exact: true }).click()
+  const composer = page.getByRole('region', { name: 'Nachricht verfassen' })
+  const input = composer.getByRole('textbox', { name: 'Nachricht' })
+  const send = composer.getByRole('button', { name: 'Senden' })
+  await expect(send).toBeDisabled()
+  await composer.screenshot({ path: info.outputPath('composer.png') })
+  await composer.locator('input[type=file]').setInputFiles({ name: 'Beleg.csv', mimeType: 'text/csv', buffer: Buffer.from('Betrag\n12') })
+  await expect(send).toBeEnabled()
+  await composer.getByRole('button', { name: 'Beleg.csv entfernen' }).click()
+  const singleLine = (await input.boundingBox())!.height
+  await composer.getByRole('button', { name: 'Welche Tags und Kategorien haben wir angelegt?' }).click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveCSS('box-shadow', 'none')
+  await expect(input).toHaveCSS('outline-style', 'none')
+  await expect(composer.locator('.ai-prompt-box')).toHaveCSS('outline-style', 'solid')
+  await composer.screenshot({ path: info.outputPath('composer-focused.png') })
+  await input.fill('Wie hat sich unser Saldo entwickelt?')
+  await input.press('Shift+Enter')
+  await input.pressSequentially('Bitte kurz zusammenfassen.')
+  expect((await input.boundingBox())!.height).toBeGreaterThan(singleLine)
+  const original = await input.elementHandle()
+  await input.press('Enter')
+  await expect(page.locator('.ai-message--user')).toContainText('Bitte kurz zusammenfassen.')
+  await expect(composer).toHaveAttribute('data-busy', 'true')
+  await expect(input).toBeDisabled()
+  await expect.poll(() => electronApp.evaluate(({ ipcMain }) => ipcMain.listenerCount('test:finish-chat'))).toBe(1)
+  await composer.screenshot({ path: info.outputPath('composer-pending.png') })
+  await electronApp.evaluate(({ ipcMain }) => ipcMain.emit('test:finish-chat'))
+  await expect(page.locator('.ai-message--assistant')).toContainText('Auswertung abgeschlossen.')
+  await expect(page.locator('.ai-message--user')).toHaveCSS('border-radius', '16px')
+  await expect(page.locator('.ai-message--assistant')).toHaveCSS('border-radius', '16px')
+  await expect(page.locator('.ai-message--assistant .ai-markdown-table-wrap')).toHaveCSS('border-radius', '12px')
+  await page.locator('.ai-message-list').screenshot({ path: info.outputPath('conversation.png') })
+  await expect(input).toBeEnabled()
+  await expect(input).toHaveValue('')
+  expect(await original!.evaluate(el => el.isConnected)).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 640, height: 800 })
+  await input.fill('@')
+  await expect(input).toHaveCSS('box-shadow', 'none')
+  await expect(composer.locator('.ai-mention-menu')).toBeVisible()
+  await expect(composer.locator('.ai-prompt-box')).toHaveCSS('animation-name', 'none')
+  expect((await send.boundingBox())!.y).toBeCloseTo((await input.boundingBox())!.y, 0)
+})
+
+async function enableOfflineAi(result: unknown) {
+  await page.evaluate(async () => {
+    const { value } = await window.api.settings.get<string[]>({ key: 'ui.visibleNavItems' })
+    await window.api.settings.set({ key: 'ui.visibleNavItems', value: [...(value || []), 'KI'] })
+    await window.api.ai.settings.set({ provider: 'openai', apiKey: 'fixture-no-network' })
+  })
+  await electronApp.evaluate(({ session }, output) => {
+    session.fromPartition('persist:vereino-ai-network').fetch = async () => Response.json({
+      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(output) }] }]
+    })
+  }, result)
+}
+
+test('AI attachments expand on hover and keyboard focus with file-specific icons', async ({}, info) => {
+  await enableOfflineAi({
+    summary: 'Testbeleg', warnings: [], candidates: [{
+      date: '2026-07-02', type: 'OUT', sphere: 'IDEELL', description: 'Bürobedarf', grossAmount: 12, vatRate: 19,
+      note: null, masterData: null, paymentMethod: null, paymentAccountId: null, counterparty: null, counterpartyIban: null,
+      budgets: [], earmarks: [], tags: [], confidence: 1, warnings: [], evidence: [],
+      fieldSources: [{ field: 'description', page: 2, text: 'Bürobedarf' }],
+      source: { fileName: 'Rechnung.pdf', label: 'Rechnung.pdf', pageNumber: 2, pageCount: 2 }
+    }]
+  })
+  await electronApp.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('ai.actions.plan')
+    ipcMain.handle('ai.actions.plan', () => ({ plan: { entity: 'vouchers', operation: 'create' } }))
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'KI', exact: true }).click()
+  const composer = page.getByRole('region', { name: 'Nachricht verfassen' })
+  await page.mouse.move(0, 0)
+  const pdf = await PDFDocument.create()
+  pdf.addPage().drawText('Datum: 02.07.2026', { x: 48, y: 700 })
+  pdf.addPage().drawText('Rechnungsdatum: 02.07.2026\nBürobedarf\nEndsumme 12,00 EUR', { x: 48, y: 700, size: 12 })
+  await composer.locator('input[type=file]').setInputFiles([
+    { name: 'Rechnung.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) },
+    { name: 'Beleg.png', mimeType: 'image/png', buffer: await composer.locator('.ai-welcome').screenshot() },
+    { name: 'Liste.csv', mimeType: 'text/csv', buffer: Buffer.from('Wert\n3') }
+  ])
+  const stack = composer.locator('.ai-attachment-stack')
+  const tiles = stack.locator('.ai-attachment-tile')
+  await expect(tiles).toHaveCount(3)
+  await expect(stack.locator('.ai-attachment-count')).toHaveCSS('opacity', '1')
+  await expect(tiles.nth(0)).toHaveAttribute('data-kind', 'PDF')
+  await expect(tiles.nth(1).locator('img')).toBeVisible()
+  await expect(tiles.nth(2)).toHaveAttribute('data-kind', 'CSV')
+  const spacing = () => tiles.evaluateAll(items => items[1].getBoundingClientRect().x - items[0].getBoundingClientRect().x)
+  await expect.poll(spacing).toBeLessThan(54)
+  await composer.screenshot({ path: info.outputPath('stack-closed.png') })
+  await tiles.first().hover()
+  await expect.poll(spacing).toBeGreaterThan(100)
+  await expect(stack.locator('strong').first()).toHaveCSS('opacity', '1')
+  await composer.screenshot({ path: info.outputPath('stack-open.png') })
+  await page.mouse.move(0, 0)
+  await expect.poll(spacing).toBeLessThan(54)
+  const remove = stack.getByRole('button', { name: 'Beleg.png entfernen' })
+  await remove.focus()
+  await expect.poll(spacing).toBeGreaterThan(100)
+  await remove.press('Enter')
+  await expect(tiles).toHaveCount(2)
+  await expect(stack.locator('strong')).toHaveText(['Rechnung.pdf', 'Liste.csv'])
+  await composer.locator('input[type=file]').setInputFiles({
+    name: 'Bild.png', mimeType: 'image/png', buffer: await composer.locator('.ai-welcome').screenshot()
+  })
+  await stack.getByRole('button', { name: 'Liste.csv entfernen' }).press('Enter')
+  await composer.getByRole('textbox').fill('Kannst du mir diese Rechnung als Buchungsentwurf anlegen?')
+  await composer.getByRole('button', { name: 'Senden' }).click()
+  await expect(stack).toHaveCount(0)
+  await expect(page.locator('.ai-message--assistant')).toContainText('Buchungsvorschlag vorbereitet')
+  const jobs = await page.evaluate(() => window.api.ai.jobs.list({ type: 'BOOKING_FROM_DOCUMENTS' }))
+  expect(jobs.rows).toMatchObject([{ fileCount: 2, status: 'NEEDS_REVIEW' }])
+  const modal = page.locator('.local-invoice-scan')
+  await expect(modal.getByRole('heading', { name: 'Buchungsvorschlag prüfen' })).toBeVisible()
+  await expect(modal.getByLabel('Brutto (€)')).toHaveValue('12.00')
+  await expect(modal.getByLabel('MwSt. (%)')).toHaveValue('19')
+  await expect(modal.getByRole('button', { name: 'Beschreibung: Bürobedarf' })).toBeVisible()
+  await modal.getByRole('button', { name: 'Rechnungsdatum: 02.07.2026' }).click()
+  await expect(modal.getByLabel('Rechnungsdatum', { exact: true })).toBeFocused()
+  await modal.screenshot({ path: info.outputPath('ai-invoice-review.png') })
+  await modal.getByLabel('Beschreibung', { exact: true }).fill('Geprüfter Beleg')
+  await modal.locator('#invoice-payment-account').selectOption({ index: 1 })
+  await modal.getByRole('button', { name: 'Rechnungserfassung schließen' }).click()
+  const sent = page.locator('.ai-message-with-attachments')
+  await expect(sent.locator('strong')).toContainText(['Rechnung.pdf', 'Bild.png'])
+  await expect(sent.locator('img')).toBeVisible()
+  await expect(sent.getByRole('button')).toHaveCount(0)
+  await page.mouse.move(0, 0)
+  const sentTiles = sent.locator('.ai-attachment-tile')
+  const lastTile = sentTiles.last()
+  const firstTile = sentTiles.first()
+  const name = sent.locator('.ai-attachment-preview strong').first()
+  await expect(name).toHaveCSS('opacity', '0')
+  const bubble = (await sent.locator('.ai-message--user').boundingBox())!
+  const docked = (await lastTile.boundingBox())!
+  const folded = (await firstTile.boundingBox())!
+  expect(docked.x + docked.width).toBeGreaterThan(bubble.x)
+  expect(docked.x + docked.width).toBeLessThan(bubble.x + 14)
+  expect(folded.x + folded.width).toBeGreaterThan(docked.x)
+  await sent.screenshot({ path: info.outputPath('sent-docked.png') })
+  await lastTile.hover()
+  await expect(name).toHaveCSS('opacity', '1')
+  await expect.poll(async () => (await firstTile.boundingBox())!.x).toBeLessThan(folded.x - 100)
+  expect((await sent.locator('.ai-message--user').boundingBox())!.x).toBeCloseTo(bubble.x)
+  await sent.screenshot({ path: info.outputPath('sent-attachments.png') })
+  await page.getByRole('button', { name: 'Buchungsvorschlag prüfen' }).click()
+  await expect(modal.getByLabel('Beschreibung', { exact: true })).toHaveValue('Geprüfter Beleg')
+  await modal.getByRole('button', { name: 'Jetzt buchen' }).click()
+  await expect(modal).toHaveCount(0)
+  await expect(page.locator('.ai-review-grid')).toHaveCount(0)
+  const booked = await page.evaluate(() => window.api.vouchers.list({ q: 'Geprüfter Beleg' }))
+  expect(booked.rows).toMatchObject([{ grossAmount: 12, vatRate: 19, fileCount: 1 }])
+})
+
+test('AI fallback keeps report context but treats the next question as chat', async () => {
+  await enableOfflineAi({ title: 'Auswertung', body: 'Vereinsergebnis', notes: [] })
+  await electronApp.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('ai.agent.run')
+    ipcMain.handle('ai.agent.run', () => { throw new Error('test fallback') })
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'KI', exact: true }).click()
+  const input = page.getByRole('textbox', { name: 'Nachricht' })
+  await input.fill('Schreibe einen Bericht über unsere Einnahmen.')
+  await input.press('Enter')
+  const answers = page.locator('.ai-message--assistant')
+  await expect(answers.first()).toContainText('Berichtstext')
+  await input.fill('Welche Tags und Kategorien haben wir angelegt?')
+  await input.press('Enter')
+  await expect(answers.last()).toContainText('KI-Antwort')
+  const chat = await page.evaluate(() => window.api.ai.jobs.list({ type: 'CHAT' }))
+  expect(chat.total).toBe(1)
+  expect(chat.rows[0].prompt).toContain('Schreibe einen Bericht')
+  expect(chat.rows[0].prompt).toContain('Welche Tags')
+})
+
+test('AI chat follows growing answers above the composer and pauses when reading earlier messages', async ({}, info) => {
+  await page.evaluate(async () => {
+    const { value } = await window.api.settings.get<string[]>({ key: 'ui.visibleNavItems' })
+    await window.api.settings.set({ key: 'ui.visibleNavItems', value: [...(value || []), 'KI'] })
+    await window.api.ai.settings.set({ apiKey: 'fixture-no-network' })
+  })
+  await electronApp.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('ai.agent.run')
+    ipcMain.handle('ai.agent.run', () => ({
+      sessionId: 'scroll-test', drafts: [], trace: [], toolCalls: [],
+      answer: Array.from({ length: 60 }, (_, i) => `Abschnitt ${i + 1} mit weiteren Informationen zur Auswertung.`).join('\n\n')
+    }))
+  })
+  await page.setViewportSize({ width: 800, height: 560 })
+  await page.reload()
+  await page.getByRole('button', { name: 'KI', exact: true }).click()
+  await expect(page.locator('.ai-header img')).toHaveCount(0)
+  const input = page.getByRole('textbox', { name: 'Nachricht', exact: true })
+  const chat = page.getByRole('region', { name: 'Chatverlauf' })
+  const composer = page.getByRole('region', { name: 'Nachricht verfassen' })
+  const gap = () => chat.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)
+  await input.fill('Wie hat sich unser Saldo entwickelt?')
+  await input.press('Enter')
+  const reset = page.getByRole('button', { name: 'Neuer Chat', exact: true })
+  await expect(reset.locator('.ai-nav-art canvas')).toBeVisible()
+  await expect.poll(() => chat.evaluate(el => el.scrollTop)).toBeGreaterThan(180)
+  await expect(chat.locator('.is-streaming')).toBeVisible()
+  await expect.poll(gap).toBeLessThanOrEqual(2)
+  await chat.evaluate(el => { el.scrollTop = 0 })
+  await expect(chat.locator('.is-streaming')).toHaveCount(0, { timeout: 10000 })
+  expect(await chat.evaluate(el => el.scrollTop)).toBe(0)
+  await input.fill('Bitte erläutere die Entwicklung weiter.')
+  await input.press('Enter')
+  await expect(chat.locator('.ai-message--assistant')).toHaveCount(2)
+  await expect.poll(gap).toBeLessThanOrEqual(2)
+  await expect(chat.locator('.is-streaming')).toHaveCount(0, { timeout: 10000 })
+  for (const width of [800, 480, 1350]) {
+    await page.setViewportSize({ width, height: 560 })
+    await expect.poll(gap).toBeLessThanOrEqual(2)
+    const answer = (await chat.locator('.ai-message--assistant').last().boundingBox())!
+    const field = (await composer.boundingBox())!
+    expect(answer.y + answer.height).toBeLessThanOrEqual(field.y)
+    expect(field.y + field.height).toBeLessThanOrEqual(560)
+    expect(await page.locator('.app-main').evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+    await page.screenshot({ path: info.outputPath(`chat-${width}.png`) })
+  }
+  await reset.click()
+  await expect(chat).toBeHidden()
+  await expect(page.locator('.ai-prompt-examples')).toBeVisible()
 })
 
 test('adjusts and persists background image visibility', async () => {

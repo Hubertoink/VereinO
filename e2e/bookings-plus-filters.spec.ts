@@ -53,7 +53,7 @@ test.beforeAll(async () => {
         }},
         reports: { cashBalance: async ({ to }) => ({ BAR: -1400, BANK: 1276.13, accounts: [
           { id: 1, name: 'Bank', balance: to < '2026-01-01' ? 0 : 1276.13 }, { id: 2, name: 'Bar', balance: -1400 }
-        ] }), summary: async filter => ({ openingPurposes: window.testOpeningPurposes, breakdown: [
+        ] }), summary: async filter => ({ bySphere: window.testSpheres, openingPurposes: window.testOpeningPurposes, breakdown: [
           { type: 'IN', accountId: 1, accountName: 'Bank', earmarkId: 3, earmarkName: 'Jugend', cents: 10000 },
           { type: 'IN', accountId: 1, accountName: 'Bank', earmarkId: null, cents: 25000 },
           { type: 'OUT', accountId: 1, accountName: 'Bank', earmarkId: 3, earmarkName: 'Jugend', cents: 10000 }
@@ -82,11 +82,54 @@ test.beforeAll(async () => {
     }}]
   })
   script = result.outputFiles[0].text
-  styles = (await Promise.all(['src/renderer/views/BookingsPlus/bookingsPlus.css', 'src/renderer/components/booking/bookingTable.css'].map(file => readFile(file, 'utf8')))).join('\n')
+  styles = (await Promise.all(['src/renderer/views/BookingsPlus/bookingsPlus.css', 'src/renderer/components/booking/bookingTable.css', 'src/renderer/components/booking/bookingAccountHeading.css'].map(file => readFile(file, 'utf8')))).join('\n')
   const sharedStyles = await readFile('src/renderer/styles.css', 'utf8')
   styles = sharedStyles.slice(0, sharedStyles.indexOf('/* Settings layout */')) + '\n' + sharedStyles.slice(sharedStyles.indexOf('.booking-draft-tabs {'), sharedStyles.indexOf('.booking-close-guard-modal {')) + '\n' + styles
   styles += '\n' + sharedStyles.slice(sharedStyles.indexOf('/* Page searches share'))
   styles += '\n' + sharedStyles.slice(sharedStyles.indexOf('.filter-dropdown {'), sharedStyles.indexOf('.filter-dropdown__grid {'))
+})
+
+test('Plus switches accounts from the title and keeps the sort arrow and search visible', async ({ page }, info) => {
+  await page.setContent('<div id="root"></div>')
+  await page.addStyleTag({ content: await readFile('src/renderer/styles.css', 'utf8') })
+  await page.addStyleTag({ content: styles })
+  await page.evaluate(() => { (window as any).testSpheres = [{ key: 'IDEELL', gross: 350 }] })
+  await page.addScriptTag({ content: script })
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toHaveText('Alle Konten')
+  await heading.click()
+  await page.getByRole('option', { name: 'Bank', exact: true }).click()
+  await expect(heading).toHaveText('Bank')
+  await expect(page.locator('.bp-totals')).toContainText('Kontostand')
+  const badges = await page.locator('.filter-totals-spheres').boundingBox()
+  const filters = await page.locator('.booking-filter-summary').boundingBox()
+  expect(filters!.y - badges!.y - badges!.height).toBeCloseTo(4)
+
+  for (const width of [1440, 900, 480]) {
+    await page.setViewportSize({ width, height: 800 })
+    const search = page.getByRole(width <= 1100 ? 'button' : 'searchbox', { name: 'Buchungen suchen' })
+    const title = await heading.boundingBox()
+    const control = await search.boundingBox()
+    expect(control!.x).toBeGreaterThan(title!.x + title!.width)
+    expect(control!.y + control!.height / 2).toBeCloseTo(title!.y + title!.height / 2, 0)
+    const date = page.getByRole('button', { name: /^Nach Datum sortieren/ })
+    for (const direction of ['absteigend', 'aufsteigend']) {
+      await expect(date).toHaveAccessibleName('Nach Datum sortieren, ' + direction)
+      const arrow = await date.locator('svg').boundingBox()
+      expect(arrow!.width).toBeGreaterThanOrEqual(13)
+      expect(arrow!.x + arrow!.width).toBeLessThan((await page.getByRole('button', { name: /^Nach Buchung sortieren/ }).boundingBox())!.x)
+      await date.click()
+    }
+    await page.screenshot({ path: info.outputPath(`account-heading-${width}.png`) })
+  }
+  await page.getByRole('button', { name: 'Bank: Filter entfernen' }).click()
+  await expect(heading).toHaveText('Alle Konten')
+  await page.evaluate(() => (window as any).filterBy({ account: '1', from: '2026-09-01', to: '2026-09-30' }))
+  await expect(heading).toHaveText('Bank')
+  await heading.click()
+  await page.getByRole('option', { name: 'Alle Konten' }).click()
+  await expect(page.locator('.bp-totals')).toContainText('Gesamtbestand')
+  await expect(page.getByRole('button', { name: 'September 2026: Filter entfernen' })).toBeVisible()
 })
 
 test('Plus shows earmarks on hover and still opens recent vouchers on click', async ({ page }) => {

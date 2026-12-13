@@ -7645,23 +7645,32 @@ body:has(.invoice-batch-flyout) .tooltip-portal.tooltip-modal { display: none !i
   padding: 0;
   min-width: 4px;
   min-height: 4px;
-  border: 1.5px solid #2563eb;
-  border-radius: 2px;
-  background: rgb(37 99 235 / 10%);
+  border: 0;
+  background: transparent;
   cursor: pointer;
   pointer-events: auto;
 }
+.local-invoice-scan__source-box::before {
+  content: '';
+  position: absolute;
+  inset: -3px var(--frame-right) -3px var(--frame-left);
+  border: 1px solid #2563eb;
+  border-radius: 4px;
+  background: rgb(37 99 235 / 6%);
+}
 .local-invoice-scan__source-box:is(:hover, :focus-visible, .is-active) {
-  background: rgb(37 99 235 / 24%);
-  outline: 2px solid #2563eb;
-  outline-offset: 1px;
+  outline: none;
   z-index: 1;
+}
+.local-invoice-scan__source-box:is(:hover, :focus-visible, .is-active)::before {
+  background: rgb(37 99 235 / 14%);
+  box-shadow: 0 0 0 1px #2563eb;
 }
 .local-invoice-scan__source-box span {
   display: none;
   position: absolute;
-  bottom: 100%;
-  left: 0;
+  bottom: calc(100% + 5px);
+  left: -5px;
   padding: 2px 5px;
   background: #1d4ed8;
   color: white;
@@ -9109,6 +9118,25 @@ body:has(.local-invoice-scan) .app-main {
   border-color: transparent;
   color: #fff;
 }
+.ai-wave-panel { position: relative; isolation: isolate; border: 1px solid var(--border); border-radius: 24px; background: radial-gradient(ellipse at 30% 125%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%), radial-gradient(ellipse at 70% 100%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 75%), linear-gradient(145deg, color-mix(in srgb, var(--accent) 25%, var(--surface)), var(--surface)); }
+.ai-panel-art {
+  position: absolute;
+  inset: auto 0 0;
+  height: min(100%, 480px);
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: .20;
+  mask-image: linear-gradient(to bottom, transparent, #000 32%),
+    radial-gradient(ellipse at center, #0008 18%, #000 82%);
+  mask-composite: intersect;
+  transition: opacity 300ms ease;
+}
+.ai-panel-art canvas { display: block; width: 100%; height: 100%; }
+.ai-wave-panel[data-busy="true"] .ai-panel-art { opacity: .48; }
+@media (prefers-reduced-motion: reduce) { .ai-panel-art { transition: none; } }
+
 .ai-nav-art {
   position: absolute;
   inset: 0;
@@ -9833,11 +9861,14 @@ label .req-asterisk {
   display: grid;
   gap: 12px;
   padding: 12px;
+}
+
+.receipts-container:not(:has(.receipts-empty)) {
   border-bottom: 1px solid var(--border);
 }
 
-.receipts-container > :first-child {
-  padding-bottom: 12px !important;
+.receipts-container:not(:has(.receipts-empty)) > .receipts-header {
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -9855,9 +9886,14 @@ label .req-asterisk {
   background: color-mix(in oklab, var(--accent) 10%, var(--surface));
 }
 
+.receipts-container:has(.receipts-empty) > .receipts-header {
+  margin-bottom: 0;
+}
+
 .receipts-empty {
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+  padding-block: 16px;
 }
 
 /* Common Width/Height */
@@ -19921,19 +19957,23 @@ textarea {
   box-sizing: border-box;
 }
 
-.journal-filter-controls > .journal-filter-chips {
-  display: flex;
-  align-items: center;
-  flex: 1 1 auto;
-  gap: 6px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
+.journal-filter-controls:has(+ .journal-filter-chips) {
+  margin-bottom: 4px;
 }
 
-.journal-filter-controls > .journal-filter-chips > .chip,
-.journal-filter-controls > .journal-filter-chips > .btn {
-  flex: 0 0 auto;
+.journal-filter-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.journal-filter-chips > .chip {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .journal-filter-controls > .journal-filter-toolbar {
@@ -20076,7 +20116,6 @@ textarea {
 
 @media (max-width: 740px) {
   .journal-filter-controls {
-    align-items: stretch;
     flex-wrap: wrap;
   }
 
@@ -20087,11 +20126,6 @@ textarea {
 
   .journal-filter-controls > .journal-filter-toolbar__search-wrap {
     width: auto;
-  }
-
-  .journal-filter-controls > .journal-filter-chips {
-    flex-basis: 100%;
-    order: 3;
   }
 
   .journal-filter-controls > .journal-filter-toolbar {

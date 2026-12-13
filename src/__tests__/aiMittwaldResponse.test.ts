@@ -67,6 +67,20 @@ it('honors a structured request budget instead of capping it at 2048 tokens', as
   expect(mockChatCreate.mock.calls[0][0]).toMatchObject({ max_tokens: 8192, chat_template_kwargs: { enable_thinking: false } })
 })
 
+it('answers tag questions directly and reserves the default member audience for correspondence', async () => {
+  mockChatCreate.mockResolvedValue(completion(JSON.stringify({ title: 'Tags', body: 'Sport', notes: [] })))
+  for (const type of ['CHAT', 'REPORT_TEXT', 'MEMBER_MESSAGE'] as const) {
+    await generateAiText({ type, prompt: 'Welche Tags haben wir?', context: {} })
+  }
+  const [chat, report, message] = mockChatCreate.mock.calls.map(([request]) => JSON.stringify(request.messages))
+  expect(chat).toContain('direkt in der Du-Form')
+  expect(chat).not.toContain('Zielgruppe:')
+  expect(chat).not.toContain('Verfasse den gewünschten Berichtstext')
+  expect(report).toContain('ohne Briefanrede')
+  expect(report).not.toContain('Zielgruppe:')
+  expect(message).toContain('Zielgruppe: Vereinsmitglieder')
+})
+
 it('drafts an invitation from short instructions using the configured text model without a club data block', async () => {
   const prompt = 'Freitag um 17 Uhr gemeinsam trainieren, bitte kurz zusagen.'
   const result = { title: 'Training', body: 'Hallo zusammen,\n\ntrainiert am Freitag um 17 Uhr mit uns!', notes: [] }

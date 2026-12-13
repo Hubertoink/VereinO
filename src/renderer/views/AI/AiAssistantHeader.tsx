@@ -1,13 +1,11 @@
 import type { RefObject } from 'react'
-import { IconDiamond, IconMenu2, IconSettings } from '@tabler/icons-react'
+import { IconDiamond, IconMenu2, IconPlus, IconSettings } from '@tabler/icons-react'
 import AppIcon from '../../components/common/AppIcon'
-import { AiAvatar, type AiAvatarFrame } from './AiAvatar'
+import { AiWaveBackground } from '../../components/layout/AiWaveBackground'
 import type { AiDrawer } from './aiViewReducer'
 
 type Props = {
   busy: boolean
-  hasPendingReview: boolean
-  avatarFrame: AiAvatarFrame
   hasApiKey: boolean
   chatStarted: boolean
   onNewChat: () => void
@@ -20,8 +18,6 @@ type Props = {
 
 export function AiAssistantHeader({
   busy,
-  hasPendingReview,
-  avatarFrame,
   hasApiKey,
   chatStarted,
   onNewChat,
@@ -33,21 +29,18 @@ export function AiAssistantHeader({
 }: Props) {
   return (
     <header className="ai-header ai-assistant-header">
-      <div className="ai-header-brand">
-        <AiAvatar busy={busy} hasPendingReview={hasPendingReview} frame={avatarFrame} />
-        <div className="ai-header-title">
-          <div className="ai-header-title-line">
-            <h1>KI</h1>
-            <span className={`ai-key-state ${hasApiKey ? 'is-ready' : 'is-missing'}`}>
-              {hasApiKey ? 'API-Key aktiv' : 'API-Key fehlt'}
-            </span>
-          </div>
-        </div>
+      <div className="ai-header-title-line">
+        <h1>KI</h1>
+        <span className={`ai-key-state ${hasApiKey ? 'is-ready' : 'is-missing'}`}>
+          {hasApiKey ? 'API-Key aktiv' : 'API-Key fehlt'}
+        </span>
       </div>
       <div className="ai-header-actions">
         {chatStarted && (
-          <button className="btn ai-header-new-chat" type="button" onClick={onNewChat}>
-            + Neuer Chat
+          <button className="btn btn-with-icon ai-header-new-chat" type="button" onClick={onNewChat}>
+            <AiWaveBackground variant="navigation" running={busy} />
+            <IconPlus size={16} aria-hidden="true" />
+            Neuer Chat
           </button>
         )}
         <button

@@ -65,6 +65,36 @@ describe('ensureBankImportTables', () => {
 })
 
 describe('ensureAiTables', () => {
+  it('adds chat jobs without losing previous drafts, files or results inside a transaction', () => {
+    const db = new SqliteDatabase(':memory:')
+    try {
+      db.exec(`
+        PRAGMA foreign_keys = ON;
+        CREATE TABLE vouchers (id INTEGER PRIMARY KEY);
+        CREATE TABLE ai_jobs (
+          id INTEGER PRIMARY KEY, type TEXT NOT NULL CHECK(type IN ('BOOKING_FROM_DOCUMENTS','MEMBER_TEXT','REPORT_TEXT')),
+          status TEXT DEFAULT 'DRAFT', created_at TEXT, prompt TEXT
+        );
+        INSERT INTO ai_jobs(id, type, prompt) VALUES (1, 'REPORT_TEXT', 'Jahresbericht');
+        CREATE TABLE ai_job_files (job_id INTEGER REFERENCES ai_jobs(id) ON DELETE CASCADE, data BLOB);
+        INSERT INTO ai_job_files VALUES (1, X'01');
+        CREATE TABLE ai_job_results (job_id INTEGER REFERENCES ai_jobs(id) ON DELETE CASCADE, result_json TEXT);
+        INSERT INTO ai_job_results VALUES (1, '{}');
+        BEGIN;
+      `)
+      ensureAiTables(db)
+      ensureAiTables(db)
+      db.exec("INSERT INTO ai_jobs(type) VALUES ('CHAT'); COMMIT")
+      expect(db.prepare('SELECT type, prompt FROM ai_jobs ORDER BY id').all()).toEqual([
+        { type: 'REPORT_TEXT', prompt: 'Jahresbericht' }, { type: 'CHAT', prompt: null }
+      ])
+      expect(db.prepare('SELECT hex(data) AS file, result_json FROM ai_job_files JOIN ai_job_results USING(job_id)').get())
+        .toEqual({ file: '01', result_json: '{}' })
+      expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+      expect(() => db.exec("INSERT INTO ai_jobs(type) VALUES ('UNKNOWN')")).toThrow()
+    } finally { db.close() }
+  })
+
   it('creates KI job, file and result tables for review-first processing', () => {
     const exec = jest.fn()
 

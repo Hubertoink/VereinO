@@ -5,7 +5,7 @@ import { AiReportAnswerSchema } from './aiReporting'
 import { FileDataFields, hasFileData, PaymentMethod, Sphere, VoucherType } from './primitives'
 
 // AI jobs and OpenAI-backed helpers
-export const AiJobType = z.enum(['BOOKING_FROM_DOCUMENTS', 'MEMBER_TEXT', 'REPORT_TEXT'])
+export const AiJobType = z.enum(['BOOKING_FROM_DOCUMENTS', 'CHAT', 'MEMBER_TEXT', 'REPORT_TEXT'])
 export const AiJobStatus = z.enum([
   'DRAFT',
   'QUEUED',
@@ -49,7 +49,14 @@ export const AiBookingSourceStructured = z.object({
   label: z.string().min(1)
 })
 
+export const AiInvoiceFieldSource = z.object({
+  field: z.enum(['supplier', 'invoiceNumber', 'invoiceDate', 'dueDate', 'grossAmount', 'netAmount', 'taxAmount', 'iban', 'description']),
+  page: z.number().int().min(1),
+  text: z.string()
+})
+
 export const AiBookingCandidate = z.object({
+  fieldSources: z.array(AiInvoiceFieldSource).nullable().optional(),
   masterData: AiMasterDataProposal.nullable().optional(),
   masterDataCreated: z.array(z.string()).optional(),
   partyId: z.number().int().positive().nullable().optional(),
@@ -111,15 +118,11 @@ export const AiBookingCandidateStructured = z.object({
 })
 
 export const AiBookingAnalysisResultStructured = z.object({
-  candidates: z.array(AiBookingCandidateStructured).min(1),
+  candidates: z.array(AiBookingCandidateStructured.extend({
+    fieldSources: z.array(AiInvoiceFieldSource).nullable().optional()
+  })).min(1),
   summary: z.string().nullable(),
   warnings: z.array(z.string())
-})
-
-export const AiInvoiceFieldSource = z.object({
-  field: z.enum(['supplier', 'invoiceNumber', 'invoiceDate', 'dueDate', 'grossAmount', 'netAmount', 'taxAmount', 'iban', 'description']),
-  page: z.number().int().min(1),
-  text: z.string()
 })
 
 export const AiInvoiceExtractionResult = z.object({
@@ -830,7 +833,7 @@ export const AiJobsRejectInput = z.object({
 })
 export const AiJobsDeleteOutput = z.object({ ok: z.boolean() })
 export const AiTextGenerateInput = z.object({
-  type: z.enum(['INVITATION', 'MEMBER_MESSAGE', 'REPORT_TEXT']),
+  type: z.enum(['CHAT', 'INVITATION', 'MEMBER_MESSAGE', 'REPORT_TEXT']),
   prompt: z.string().min(1),
   includeOrganizationContext: z.boolean().optional(),
   tone: z.string().optional(),

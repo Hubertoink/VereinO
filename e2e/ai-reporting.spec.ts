@@ -236,7 +236,7 @@ test('report summaries are shown once while additional findings remain in dashbo
 })
 
 
-test('suggestions only fill the input and allow editing the question and period before sending', async ({ page }) => {
+test('suggestions only fill the input and allow editing the question and period before sending', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Wie hat sich unser Saldo entwickelt?', exact: true }).click()
   const input = page.getByLabel('Frage zu Reporting oder Controlling')
   await expect(input).toBeFocused()
@@ -248,9 +248,28 @@ test('suggestions only fill the input and allow editing the question and period 
   await page.evaluate(() => { (window as any).pending = true })
   await page.getByRole('button', { name: 'Frage senden' }).click()
   await expect(page.locator('.dp-assistant-icon--busy')).toBeVisible()
+  const wave = page.locator('.ai-panel-art canvas')
+  const sampleWave = () => wave.evaluate((canvas: HTMLCanvasElement) =>
+    Array.from(canvas.getContext('2d')!.getImageData(32, 32, 8, 8).data).join(',')
+  )
+  const firstFrame = await sampleWave()
+  await expect.poll(sampleWave).not.toBe(firstFrame)
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = 'dark'
+    document.documentElement.dataset.colorTheme = 'default'
+  })
+  await page.locator('.dp-assistant').screenshot({ path: info.outputPath('dashboard-pending.png') })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const stillFrame = await sampleWave()
+  await page.waitForTimeout(150)
+  expect(await sampleWave()).toBe(stillFrame)
   expect(await page.evaluate(() => (window as any).requests[0])).toMatchObject({ question: 'Wie hat sich unser Saldo im August entwickelt?', from: '2026-08-01', to: '2026-08-31' })
   await page.evaluate(() => (window as any).finishReport())
   await expect(page.locator('.dp-assistant-icon--busy')).toHaveCount(0)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForTimeout(150)
+  expect(await sampleWave()).toBe(stillFrame)
 })
 
 

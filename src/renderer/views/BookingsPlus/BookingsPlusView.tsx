@@ -1,6 +1,7 @@
 import { BookingClassificationBadges, openingsInPeriod } from '../../components/booking/BookingBreakdown'
 import type { BookingBreakdownRow } from '../../../../shared/bookingBreakdown'
 import BookingBalanceStat from '../../components/booking/BookingBalanceStat'
+import BookingAccountHeading from '../../components/booking/BookingAccountHeading'
 import { useWorkYear } from '../../context/WorkYearContext'
 import { workYearRange } from '../../utils/workYear'
 import YearRangeSelect from '../../components/common/YearRangeSelect'
@@ -18,6 +19,7 @@ import { IconCalendar, IconTag, IconCategory, IconDots, IconArrowDown, IconArrow
 import AttachmentsModal from '../../components/modals/AttachmentsModal'
 import VoucherInfoModal from '../../components/modals/VoucherInfoModal'
 import BookingDetailPopover from '../../components/booking/BookingDetailPopover'
+import { BatchAssignForm } from '../../components/dropdowns/BatchAssignDropdown'
 import InvoiceBatchControl from '../../components/InvoiceBatchControl'
 import ReceiptThumbnail, { type ReceiptPreviewCache } from '../../components/ReceiptThumbnail'
 import { addDataChangedListener, dispatchDataChanged } from '../../utils/refresh'
@@ -26,6 +28,20 @@ import { IconBank, IconCash, IconPayPal } from '../../utils/icons'
 import { getContrastTextColor, resolveTagDisplayColor } from '../../utils/tagColors'
 import { calendarDays, isoDate, kinds, monthRange, mutationBlock, paymentLabel, signedAmount, similarQuery, spheres, type BookingPlusRow } from './bookingPlusHelpers'
 import './bookingsPlus.css'
+
+function BatchAssignAction({ children }: { children: React.ReactNode }) {
+    const [expanded, setExpanded] = useState(false)
+    const section = useRef<HTMLDivElement>(null)
+    useLayoutEffect(() => {
+        if (expanded) section.current?.scrollIntoView({ block: 'nearest' })
+    }, [expanded])
+    return <div ref={section} className="bp-batch-assign">
+        <button type="button" className="btn ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <IconTag size={15} />Batch zuweisen<IconChevronRight size={14} />
+        </button>
+        {expanded && <div className="bp-batch-form">{children}</div>}
+    </div>
+}
 
 type Props = {
     yearsAvail?: number[]
@@ -482,7 +498,7 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
                     <div className="bp-calendar-legend">{calendarState === 'loading' ? 'Buchungstage werden geladen …' : calendarState === 'error' ? <button className="btn ghost" onClick={refresh}>Buchungstage erneut laden</button> : <><span className="bp-receipt-dot" />Tag mit Buchungen · unabhängig von Filtern</>}</div>
                 </section>
     )
-    const filterContent = (
+    const filterContent = (close: () => void) => (
                 <section className="bp-filters"><div className="bp-section-heading"><h2>Filter</h2></div>
                     {chipFilter('type', 'Art', Object.entries(kinds).map(([value, label]) => ({ value, label, color: kindFilterColors[value as keyof typeof kinds] })))}
                     {generalProfile ? chipFilter('classification', 'Kategorie', classifications.map(item => ({ value: String(item.id), label: item.name, color: item.color }))) : chipFilter('sphere', 'Sphäre', Object.entries(spheres).map(([value, label]) => ({ value, label, color: sphereFilterColors[value as keyof typeof spheres] })))}
@@ -501,11 +517,27 @@ export default function BookingsPlusView({ globalPeriod, yearsAvail = [], showCr
                         {selectFilter('budget', 'Budget', budgets.map(item => ({ value: String(item.id), label: item.label })))}
                         {selectFilter('earmark', 'Zweckbindung', earmarks.map(item => ({ value: String(item.id), label: `${item.code} · ${item.name}` })))}
                     </details>
+                    <BatchAssignAction>
+                        {stornoPairIds ? <span>Original und Storno können nicht gemeinsam zugewiesen werden.</span>
+                            : invalidRange ? <span>Bitte einen gültigen Zeitraum wählen.</span>
+                            : error ? <span>{error}</span>
+                            : loading || q !== filters.q.trim() ? <span>Buchungen werden geladen …</span>
+                            : <BatchAssignForm key={JSON.stringify(payload)} currentFilters={payload} total={total}
+                                earmarks={earmarks} budgets={budgets} tagDefs={tagDefs} notify={notify}
+                                onApplied={updated => {
+                                    if (updated > 0) dispatchDataChanged(['vouchers', 'tags'])
+                                    close()
+                                }} />}
+                    </BatchAssignAction>
                 </section>
     )
     return <div className="bookings-plus bookings-plus--dense" data-tutorial="plus">
         <section className="bp-workspace">
-            <header className="bp-heading"><div><h1>Buchungen Plus</h1></div><div className="bp-heading-workspace"><ResponsiveSearch type="search" value={filters.q} onChange={value => update('q', value)} placeholder="Suche: #ID, Text, Datum …" title="Suche wie im Journal: #ID, Beschreibung, Partner oder Datum, z. B. Juni 2026" label="Buchungen suchen" />{showBookingDraftTabs && bookingDraftTabs.length > 0 && <div ref={draftTabsRef} className="booking-draft-tabs bp-draft-tabs" aria-label="Offene Buchungstabs">{bookingDraftTabs.map(draft => <div key={draft.id} className={`booking-draft-tab booking-draft-tab--type-${draft.type.toLowerCase()}${draft.isActive ? ' booking-draft-tab--active' : ''}${draft.isDetached ? ' booking-draft-tab--detached' : ''}`}><button type="button" className="booking-draft-tab__open" title={draft.title} onClick={() => onOpenBookingDraft?.(draft.id)}><span className="booking-draft-tab__label">{draft.label}</span>{draft.isDetached && <span className="booking-draft-tab__badge">abgedockt</span>}</button><button type="button" className="booking-draft-tab__close" aria-label={`${draft.label} schließen`} onClick={() => onCloseBookingDraft?.(draft.id)}><IconX size={14} /></button></div>)}</div>}</div><div className="bp-totals" aria-busy={loading} aria-label="Buchungssummen und Saldo"><RecentBookingsDropdown kind="IN" openingPurposes={openingsInPeriod(summary?.openingPurposes, paymentAccounts, filters.from, filters.to)} amount={!summary || error || invalidRange ? '—' : money.format(income)} breakdown={!loading && !error && !invalidRange ? summary?.breakdown : undefined} payload={payload} revision={revision} invalidRange={invalidRange} fmtDate={fmtDate} onOpenVoucher={row => selectRow(row)} /><RecentBookingsDropdown kind="OUT" amount={!summary || error || invalidRange ? '—' : money.format(expense)} breakdown={!loading && !error && !invalidRange ? summary?.breakdown : undefined} payload={payload} revision={revision} invalidRange={invalidRange} fmtDate={fmtDate} onOpenVoucher={row => selectRow(row)} /><BookingBalanceStat layout="plus" kind="period" income={income} expense={expense} accounts={summary?.accounts} breakdown={summary?.breakdown} filtered={!summary?.cutoff} pending={!summary || !!error || invalidRange} />
+            <header className="bp-heading">
+                <BookingAccountHeading accounts={paymentAccounts} accountId={payload.paymentAccountId ?? null}
+                    onChange={id => update('account', String(id ?? ''))} />
+                <div className="bp-heading-workspace"><ResponsiveSearch type="search" value={filters.q} onChange={value => update('q', value)} placeholder="Suche: #ID, Text, Datum …" title="Suche wie im Journal: #ID, Beschreibung, Partner oder Datum, z. B. Juni 2026" label="Buchungen suchen" />{showBookingDraftTabs && bookingDraftTabs.length > 0 && <div ref={draftTabsRef} className="booking-draft-tabs bp-draft-tabs" aria-label="Offene Buchungstabs">{bookingDraftTabs.map(draft => <div key={draft.id} className={`booking-draft-tab booking-draft-tab--type-${draft.type.toLowerCase()}${draft.isActive ? ' booking-draft-tab--active' : ''}${draft.isDetached ? ' booking-draft-tab--detached' : ''}`}><button type="button" className="booking-draft-tab__open" title={draft.title} onClick={() => onOpenBookingDraft?.(draft.id)}><span className="booking-draft-tab__label">{draft.label}</span>{draft.isDetached && <span className="booking-draft-tab__badge">abgedockt</span>}</button><button type="button" className="booking-draft-tab__close" aria-label={`${draft.label} schließen`} onClick={() => onCloseBookingDraft?.(draft.id)}><IconX size={14} /></button></div>)}</div>}</div>
+                <div className="bp-totals" aria-busy={loading} aria-label="Buchungssummen und Saldo"><RecentBookingsDropdown kind="IN" openingPurposes={openingsInPeriod(summary?.openingPurposes, paymentAccounts, filters.from, filters.to)} amount={!summary || error || invalidRange ? '—' : money.format(income)} breakdown={!loading && !error && !invalidRange ? summary?.breakdown : undefined} payload={payload} revision={revision} invalidRange={invalidRange} fmtDate={fmtDate} onOpenVoucher={row => selectRow(row)} /><RecentBookingsDropdown kind="OUT" amount={!summary || error || invalidRange ? '—' : money.format(expense)} breakdown={!loading && !error && !invalidRange ? summary?.breakdown : undefined} payload={payload} revision={revision} invalidRange={invalidRange} fmtDate={fmtDate} onOpenVoucher={row => selectRow(row)} /><BookingBalanceStat layout="plus" kind="period" income={income} expense={expense} accounts={summary?.accounts} breakdown={summary?.breakdown} filtered={!summary?.cutoff} pending={!summary || !!error || invalidRange} />
                 {summary?.cutoff && <BookingBalanceStat layout="plus" kind="position" label={summary.accountId ? 'Kontostand' : 'Gesamtbestand'} date={fmtDate(summary.cutoff)} position={error || invalidRange ? undefined : accountPosition} />}</div></header>
             <div className="bp-toolbar">
                 <div className="bp-browse-tools">

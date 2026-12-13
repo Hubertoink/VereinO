@@ -7,6 +7,7 @@ let css: string
 
 test.beforeAll(async () => {
   css = await readFile('src/renderer/styles.css', 'utf8')
+  css += await readFile('src/renderer/components/booking/bookingAccountHeading.css', 'utf8')
   const result = await build({ jsx: 'automatic',
     stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
       import React from 'react'
@@ -20,7 +21,11 @@ test.beforeAll(async () => {
       window.failSave = false
       window.api = {
         vouchers: {
-          list: async filter => ({ rows: rows.filter(row => !filter.voucherIds || filter.voucherIds.includes(row.id)), total: rows.length }),
+          list: async filter => {
+            const selected = rows.filter(row => (!filter.voucherIds || filter.voucherIds.includes(row.id)) &&
+              (!filter.paymentAccountId || filter.paymentAccountId === row.paymentAccountId))
+            return { rows: selected, total: selected.length }
+          },
           update: async payload => {
             if (window.failSave) throw new Error('Speichern fehlgeschlagen')
             window.saved.push(payload)
@@ -36,7 +41,7 @@ test.beforeAll(async () => {
       createRoot(document.getElementById('root')).render(<React.StrictMode><JournalView
         flashId={null} setFlashId={noop} periodLock={null} refreshKey={0} notify={notify}
         bumpDataVersion={noop} fmtDate={d => d} setActivePage={noop} yearsAvail={[2026]}
-        budgets={[]} earmarks={[]} paymentAccounts={[{ id: 1, name: 'Bank', kind: 'BANK', sortOrder: 1, isActive: 1 }]}
+        budgets={[]} earmarks={[]} paymentAccounts={[{ id: 1, name: 'Bank', kind: 'BANK', sortOrder: 1, isActive: 1 }, { id: 2, name: 'Kasse', kind: 'CASH', color: '#6564a1', sortOrder: 2, isActive: 1 }]}
         tagDefs={[]} budgetsForEdit={[]} budgetNames={new Map()}
         eurFmt={new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })}
         friendlyError={e => e.message} journalLimit={50} setJournalLimit={noop} dateFmt="ISO"
@@ -71,6 +76,36 @@ test.beforeEach(async ({ page }) => {
 const tabs = (page: Page) => page.locator('.booking-draft-tab--edit')
 const description = (page: Page) => page.locator('.journal-edit-modal__form input[placeholder^="z. B."]')
 const closeEditor = (page: Page) => page.locator('.journal-edit-modal__header button[title="Schließen (ESC)"]').click()
+
+test('classic journal switches the account filter from the heading and back', async ({ page }) => {
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toHaveText('Alle Konten')
+  const title = heading.locator('.select-dropdown__value')
+  const defaultColor = await title.evaluate(el => getComputedStyle(el).color)
+  await heading.click()
+  await page.getByRole('option', { name: 'Kasse' }).click()
+  await expect(heading).toHaveText('Kasse')
+  await expect(title).not.toHaveCSS('color', defaultColor)
+  await expect(page.getByRole('button', { name: 'Bearbeiten 1' })).toHaveCount(0)
+  await page.getByRole('textbox', { name: 'Suche', exact: true }).fill('Verwendungszweck mit langem Buchungstext')
+  const filters = page.getByRole('group', { name: 'Aktive Buchungsfilter' })
+  await expect(filters.locator('.chip')).toHaveCount(2)
+  for (const width of [1150, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    const toolbar = (await page.locator('.journal-filter-controls').boundingBox())!
+    const row = (await filters.boundingBox())!
+    expect(row.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height)
+    expect(row.width).toBeCloseTo(toolbar.width)
+    expect(await filters.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  await heading.click()
+  await page.getByRole('option', { name: 'Alle Konten' }).click()
+  await expect(heading).toHaveText('Alle Konten')
+  await expect(title).toHaveCSS('color', defaultColor)
+  await expect(filters.locator('.chip')).toHaveCount(1)
+  await expect(filters).toContainText('Verwendungszweck')
+  await expect(page.getByRole('button', { name: 'Bearbeiten 1' })).toBeVisible()
+})
 
 test('saving removes the edit tab and reopening uses the saved values', async ({ page }) => {
   await page.getByRole('button', { name: 'Bearbeiten 1', exact: true }).click()

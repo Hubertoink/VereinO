@@ -47,6 +47,26 @@ const receipt = { ...page, words: [
 ] }
 const fields = { ...EMPTY_LOCAL_INVOICE_FIELDS, grossAmount: '3998.40', netAmount: '3998.00', taxAmount: '638.43' }
 
+const dated = { ...EMPTY_LOCAL_INVOICE_FIELDS, invoiceDate: '2026-07-02' }
+const datePage = { ...page, words: [
+  word('02.07.2026', 800, 200), word('Datum', 500, 201),
+  word('Bestellung vom', 30, 240), word('29.06.2026', 260, 240),
+  word('Lieferdatum:', 30, 290), word('02.07.2026', 260, 290)
+] }
+
+test('finds the printed invoice date despite an ISO quote, reordered columns and other dates', () => {
+  const iso = { field: 'invoiceDate' as const, page: 1, text: '2026-07-02' }
+  const result = resolveInvoiceSources([iso], { 1: datePage }, dated, new Set())
+  expect(result).toEqual([{ field: 'invoiceDate', page: 1, text: '02.07.2026', boxes: [{ x: 80, y: 10, width: 7, height: 1 }] }])
+})
+
+test('keeps invoice dates unmarked after edits or when evidence is ambiguous or inconsistent', () => {
+  expect(resolveInvoiceSources([], { 1: datePage }, dated, new Set(['invoiceDate']))).toEqual([])
+  expect(resolveInvoiceSources([], { 1: datePage, 2: datePage }, dated, new Set())).toEqual([])
+  expect(resolveInvoiceSources([{ field: 'invoiceDate', page: 1, text: '29.06.2026' }], { 1: datePage },
+    { ...dated, invoiceDate: '2026-07-12' }, new Set())).toEqual([])
+})
+
 test('locates the labelled gross and tax amounts when AI omits their sources and OCR returns columns out of order', () => {
   const sources = resolveInvoiceSources([], { 2: receipt }, fields, new Set())
   expect(sources.map(s => s.field).sort()).toEqual(['grossAmount', 'taxAmount'])

@@ -7,6 +7,27 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.5.0] - 2026-12-13
+
+### Hinzugefügt
+
+- In Buchungen Klassik und Plus öffnet ein Klick auf den Seitentitel die Kontenauswahl. Der Titel zeigt „Alle Konten“ oder den Namen des ausgewählten Kontos in seiner Akzentfarbe.
+- In Buchungen Plus lassen sich mehrere Buchungen direkt über „Batch zuweisen“ im Filtermenü bearbeiten.
+- Buchungsvorschläge aus PDF- und Bildbelegen im KI-Chat öffnen jetzt die bekannte Belegprüfung mit Dokumentvorschau und bearbeitbaren Feldern. Ein Klick auf eine markierte Fundstelle führt zum passenden Feld.
+
+### Geändert
+
+- Im KI-Chat erhalten Fragen direkte Antworten. Berichtstexte und Mitgliedernachrichten sind ausdrücklichen Schreibaufträgen vorbehalten.
+- Anhänge erscheinen als Stapel neben der gesendeten Nachricht. Beim Überfahren fächern sie nach links auf und zeigen die Dateinamen. Der Chat folgt neuen Antworten, bis du selbst nach oben scrollst.
+- „Neuer Chat“ trägt das KI-Design. Das Maskottchen und überflüssige Trennlinien in der leeren Belegansicht entfallen.
+- Aktive Filter haben in Klassik eine eigene Zeile und können umbrechen. In Plus bleibt die Suche bei wenig Platz neben dem Titel.
+
+### Behoben
+
+- Der Sortierpfeil neben „Datum“ bleibt in Buchungen Plus sichtbar. Bei der gemeinsamen Tag-Zuweisung zählt die Rückmeldung nur tatsächlich geänderte Buchungen.
+- Die Belegprüfung markiert auch eindeutig zuordenbare Rechnungsdaten in getrennten PDF-Spalten. Die Rahmen lassen mehr Platz zum Text.
+- Die KI-Beleganalyse lädt die Stammdatenfunktion direkt beim Start, damit ein zwischenzeitlicher Build den Buchungsvorschlag nicht durch eine fehlende Moduldatei unterbricht.
+
 ## [6.4.0] - 2026-12-09
 
 ### Hinzugefügt

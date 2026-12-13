@@ -1,0 +1,32 @@
+.booking-account-heading {
+  min-width: 0;
+  max-width: min(18em, 45vw);
+  margin: 0;
+  font-size: var(--type-page-title);
+  line-height: 1.2;
+}
+
+.booking-account-heading .select-dropdown__trigger {
+  padding: 4px 6px 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+.booking-account-heading .select-dropdown__trigger:is(:hover, [aria-expanded="true"]) .select-dropdown__chevron {
+  color: var(--accent);
+}
+
+.journal-filter-controls > .booking-account-heading {
+  max-width: min(16em, 30%);
+}
+
+/* Let the search field shrink first until it collapses into an icon. */
+.journal-filter-controls > .booking-account-heading:has(+ .responsive-search:not(.responsive-search--compact)) {
+  flex-shrink: 0;
+}
+
+@media (max-width: 740px) {
+  .journal-filter-controls > .booking-account-heading { max-width: 50%; }
+}

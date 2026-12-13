@@ -1,5 +1,5 @@
 import type { AiProviderId } from '../../../../shared/aiProviders'
-export type AiAttachmentPreview = { key: string; name: string; url: string | null; badge: string }
+export type AiAttachmentPreview = { key: string; name: string; image?: File; badge: ReturnType<typeof attachmentBadge> }
 
 export function filePreviewKey(file: File) {
   return `${file.name}-${file.size}-${file.lastModified}`
@@ -7,11 +7,11 @@ export function filePreviewKey(file: File) {
 
 export function attachmentBadge(file: File) {
   const name = file.name.toLowerCase()
-  if (file.type.startsWith('image/')) return 'IMG'
+  if (file.type.startsWith('image/') || /\.(png|jpe?g)$/.test(name)) return 'IMG'
   if (name.endsWith('.xlsx') || name.endsWith('.xls')) return 'XLS'
   if (name.endsWith('.csv')) return 'CSV'
   if (name.endsWith('.tsv')) return 'TSV'
-  if (name.endsWith('.pdf')) return 'PDF'
+  if (name.endsWith('.pdf') || file.type === 'application/pdf') return 'PDF'
   return 'DATEI'
 }
 

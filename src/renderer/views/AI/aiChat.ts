@@ -1,5 +1,6 @@
 import type { ReportAnswer } from '../../../../shared/aiReporting'
 import type { DonationReceiptDraft } from '../../../../shared/donationReceiptDraft'
+import type { AiAttachmentPreview } from './aiAttachments'
 
 const AI_CHAT_STORAGE_KEY = 'vereino.ai.chat.v2'
 
@@ -14,6 +15,7 @@ export type AiMessage = {
   displayBody?: string
   isStreaming?: boolean
   meta?: string
+  attachments?: AiAttachmentPreview[]
   jobId?: number
   reviewable?: boolean
   filePath?: string
@@ -79,7 +81,10 @@ export function writeAiChatSnapshot<T extends { messages?: AiMessage[] }>(
 ) {
   if (typeof window === 'undefined' || !organizationId) return
   try {
-    const messages = (snapshot.messages || []).map(({ displayBody, isStreaming, ...message }) => message)
+    const messages = (snapshot.messages || []).map(({ displayBody, isStreaming, attachments, ...message }) => ({
+      ...message,
+      attachments: attachments?.map(({ key, name, badge }) => ({ key, name, badge }))
+    }))
     window.sessionStorage.setItem(storageKey(organizationId), JSON.stringify({ ...snapshot, messages }))
   } catch {
     // Der Chat bleibt auch ohne verfügbaren Sitzungsspeicher nutzbar.

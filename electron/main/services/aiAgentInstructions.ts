@@ -1,7 +1,10 @@
 import { aiMasterDataInstruction, DEFAULT_AI_MASTER_DATA_PERMISSIONS, type AiMasterDataPermissions } from '../../../shared/aiMasterDataPolicy'
 import { aiClassificationInstruction, aiBookingCommentInstruction } from '../../../shared/aiBookingPolicy'
+export const chatAnswerInstruction = 'Beantworte Fragen im Chat direkt in der Du-Form, ohne Anrede, Einleitung an die Mitglieder oder Grußformel. Schreibe einen Berichtstext, Brief oder eine Einladung nur, wenn die aktuelle Nachricht ausdrücklich einen solchen Entwurf oder dessen Überarbeitung verlangt. Übernimm die Anrede und Textform früherer Entwürfe nicht für Folgefragen.'
+
 export function buildAgentInstructions(bookingCommentsEnabled = true, profile?: 'GENERAL' | 'NONPROFIT', permissions: AiMasterDataPermissions = DEFAULT_AI_MASTER_DATA_PERMISSIONS) {
   return [
+    chatAnswerInstruction,
     aiClassificationInstruction(profile),
     aiBookingCommentInstruction(bookingCommentsEnabled),
     aiMasterDataInstruction(permissions, true),

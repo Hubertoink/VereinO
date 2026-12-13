@@ -409,6 +409,18 @@ test('links AI source rectangles to fields and removes evidence after manual edi
   await dialog.getByRole('button', { name: 'Mit KI auslesen', exact: true }).click()
   const source = dialog.getByRole('button', { name: 'Brutto: 618,80 EUR', exact: true })
   await expect(source).toBeVisible()
+  const invoiceDate = dialog.getByRole('button', { name: 'Rechnungsdatum: 01.01.2024', exact: true })
+  await expect(invoiceDate).toBeVisible()
+  const frame = await invoiceDate.evaluate(el => {
+    const style = getComputedStyle(el, '::before')
+    return { top: style.top, right: style.right, left: parseFloat(style.left) }
+  })
+  expect(frame.top).toBe('-3px')
+  expect(frame.right).toBe('-5px')
+  expect(frame.left).toBeGreaterThan(-5)
+  expect(frame.left).toBeLessThan(-1)
+  await invoiceDate.click()
+  await expect(dialog.getByLabel('Rechnungsdatum', { exact: true })).toBeFocused()
   await dialog.locator('.party-selector__add').click()
   const partyEditor = page.getByRole('dialog', { name: 'Geschäftspartner anlegen' })
   await expect(partyEditor.getByLabel('IBAN', { exact: true })).toHaveValue('DE89370400440532013000')
@@ -434,6 +446,9 @@ test('links AI source rectangles to fields and removes evidence after manual edi
   await dialog.getByRole('button', { name: 'PDF vergrößern' }).click()
   await expect(dialog.locator('.local-invoice-scan__zoom-label')).toHaveText('115%')
   await expect(source).toBeVisible()
+  await expect(invoiceDate).toBeVisible()
+  await dialog.getByLabel('Rechnungsdatum', { exact: true }).fill('2024-01-04')
+  await expect(invoiceDate).toHaveCount(0)
   await dialog.getByLabel('Brutto (€)').fill('619.00')
   await expect(source).toHaveCount(0)
 

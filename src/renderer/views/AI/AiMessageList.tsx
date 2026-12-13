@@ -1,6 +1,7 @@
 import { AiMarkdown, type AiVoucherMention } from './AiMarkdown'
 import { IconFileTypePdf, IconFolderOpen } from '@tabler/icons-react'
 import type { AiMessage } from './aiChat'
+import { AiAttachmentStack } from './AiAttachmentStack'
 import type { ReportScope } from '../../../../shared/aiReporting'
 import ReportAnswerCard from '../../components/ai/ReportAnswerCard'
 import { openReportBookings } from '../../utils/reportNavigation'
@@ -12,7 +13,6 @@ type Props = {
   messages: AiMessage[]
   onOpenVoucher: (mention: AiVoucherMention) => void
   onOpenJob: (id: number) => void
-  onOpenBookingDraftFromJob: (id: number) => void
   onOpenMessageDraft: (draft: BookingDraft) => void
   onOpenDonationReceipt: (draft: NonNullable<AiMessage['donationReceipt']>) => void
   onShowFile: (path: string) => void
@@ -24,7 +24,6 @@ export function AiMessageList({
   messages,
   onOpenVoucher,
   onOpenJob,
-  onOpenBookingDraftFromJob,
   onOpenMessageDraft,
   onOpenDonationReceipt,
   onShowFile,
@@ -38,7 +37,7 @@ export function AiMessageList({
         const body = message.role === 'assistant' ? visibleAiText(message.displayBody ?? message.body) : message.body
         const supplement = reportSupplement(body, message.reports)
         const files = message.filePaths ?? (message.filePath ? [message.filePath] : [])
-        return <article key={message.id} className={`ai-message ai-message--${message.role}${message.reports?.length ? ' ai-message--report' : ''} ${message.role === 'assistant' && message.isStreaming ? 'is-streaming' : ''}`}>
+        const bubble = <article key={message.id} className={`ai-message ai-message--${message.role}${message.reports?.length ? ' ai-message--report' : ''} ${message.role === 'assistant' && message.isStreaming ? 'is-streaming' : ''}`}>
           <div className="ai-message-head"><strong>{message.title || (message.role === 'user' ? 'Du' : 'VereinO KI')}</strong>{message.meta && <span>{message.meta}</span>}</div>
           {message.reports?.length ? message.reports.map((report, index) => <ReportAnswerCard key={index} answer={report}
             question={message.reportQuestion || message.title || ''} onSource={openReportBookings}
@@ -48,10 +47,8 @@ export function AiMessageList({
               : <AiMarkdown text={body} onOpenVoucher={onOpenVoucher} />
             : <p>{message.body}</p>}
           {!!message.reports?.length && supplement && <AiMarkdown text={supplement} onOpenVoucher={onOpenVoucher} />}
-          {message.jobId && message.reviewable && <>
-            <button className="btn" type="button" onClick={() => onOpenJob(message.jobId!)}>Review öffnen</button>
-            <button className="btn" type="button" onClick={() => onOpenBookingDraftFromJob(message.jobId!)}>Buchungsentwurf</button>
-          </>}
+          {message.jobId && message.reviewable &&
+            <button className="btn" type="button" onClick={() => onOpenJob(message.jobId!)}>Buchungsvorschlag prüfen</button>}
           {message.bookingDraft && <button className="btn" type="button" disabled={message.bookingDraft.status === 'SAVED'} onClick={() => onOpenMessageDraft(message.bookingDraft!)}>
             {message.bookingDraft.status === 'SAVED' ? message.bookingDraft.voucherNo ? `Erstellt · ${message.bookingDraft.voucherNo}` : 'Erstellt' : 'Buchungsentwurf öffnen'}
           </button>}
@@ -67,6 +64,11 @@ export function AiMessageList({
             })}
           </div>}
         </article>
+        if (!message.attachments?.length) return bubble
+        return <div key={message.id} className="ai-message-with-attachments">
+          <AiAttachmentStack files={message.attachments} />
+          {bubble}
+        </div>
       })}
     </div>
   </section>

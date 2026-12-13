@@ -20,7 +20,7 @@ import { AgentVoucherUpdateCard, type AiVoucherUpdateChange } from './AgentVouch
 import { useAiAgentWorkflow } from './useAiAgentWorkflow'
 import { useAiComposer } from './useAiComposer'
 import { useAiMessages } from './useAiMessages'
-import { useAiAvatar } from './useAiAvatar'
+import { AiChatScroll } from './AiChatScroll'
 import { useAiDrawers } from './useAiDrawers'
 import { buildAiReviewQueue } from './aiReviewQueue'
 import { buildReportKpiData } from './aiReportData'
@@ -37,6 +37,7 @@ import { useAiSettings } from './useAiSettings'
 import { useAiHistoryActions } from './useAiHistoryActions'
 import { openReviewWorkflowIds } from './reviewWorkflowState'
 import { CandidateEditor } from './CandidateEditor'
+import { AiInvoiceReview, type InvoiceReviewOptions } from './AiInvoiceReview'
 import type { AiVoucherMention } from './AiMarkdown'
 import { AiSettingsDrawer } from './AiSettingsDrawer'
 import { AiHistoryDrawer } from './AiHistoryDrawer'
@@ -74,13 +75,14 @@ import {
   bookingAnalysis,
   candidateSourceLabel,
   firstOpenCandidateIndex,
+  invoiceReviewFile,
   hasOpenBookingCandidates,
   isCandidateApproved,
   paymentMethodForAccount,
   type PaymentAccountOption
 } from './aiBooking'
 import { formatIsoDate, normalizeLookup, typeLabel } from './aiText';
-import type { TAiActionPlan, TAiAgentRunOutput, TAiAgentTraceEvent, TAiBankImportReviewOutput, TAiBookingAnalysisResult, TAiBookingCandidate, TAiJobsGetOutput, TAiTextGenerateInput, TTagUpsertInput, TBudgetUpsertInput, TMemberCreateInput, TVoucherMetaUpdateInput, TVoucherCreateInput } from '../../../../electron/main/ipc/schemas';
+import type { TAiActionPlan, TAiAgentRunOutput, TAiAgentTraceEvent, TAiBankImportReviewOutput, TAiBookingAnalysisResult, TAiBookingCandidate, TAiJobsGetOutput, TTagUpsertInput, TBudgetUpsertInput, TMemberCreateInput, TVoucherMetaUpdateInput, TVoucherCreateInput } from '../../../../electron/main/ipc/schemas';
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 const usd = new Intl.NumberFormat('de-DE', {
@@ -88,16 +90,6 @@ const usd = new Intl.NumberFormat('de-DE', {
   currency: 'USD',
   maximumFractionDigits: 4
 })
-
-const PROMPT_EXAMPLES = [
-  'Lies diese Rechnung aus und erstelle einen Buchungsvorschlag.',
-  'Schreibe eine Einladung an alle Mitglieder für das Sommerfest.',
-  'Prüfe offene Bankimport-Belege und schlage Zuordnungen vor.',
-  'Welche Tags und Kategorien haben wir angelegt?',
-  'Exportiere einen Controllingbericht für das Jahr 2026 als PDF.',
-  'Setze bei allen aktiven Mitgliedern den Beitrag auf 20 € monatlich.',
-  'Prüfe diese Exceldatei und bereite einen Importvorschlag vor.'
-]
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -169,6 +161,8 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     selectJob
   } = useAiJobs(notify, initialChat.selectedJobId, initialChat.selectedCandidate || 0)
   const [paymentAccounts, setPaymentAccounts] = useState<PaymentAccountOption[]>([])
+  const [invoiceReviewOpen, setInvoiceReviewOpen] = useState(false)
+  const [invoiceReviewOptions, setInvoiceReviewOptions] = useState<InvoiceReviewOptions>({ budgetsForEdit: [], earmarks: [], tagDefs: [] })
   const [mentionOptions, setMentionOptions] = useState<AiMentionOption[]>(STATIC_AI_MENTIONS)
   const {
     fileInputRef,
@@ -579,6 +573,11 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
         window.api.bindings.list({ activeOnly: false }),
         window.api.paymentAccounts.list({ activeOnly: true })
       ])
+      setInvoiceReviewOptions({
+        budgetsForEdit: budgets.rows.map(row => ({ ...row, label: budgetLabelFromRow(row) })),
+        earmarks: bindings.rows,
+        tagDefs: tags.rows
+      })
       setMentionOptions(
         buildAiMentionOptions({
           tags: (tags.rows || []) as TagRow[],
@@ -622,6 +621,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
       setMessages(restoreExportMessages(snapshot.messages || []))
       restoreAgentSession(snapshot.agentSessionId)
       setSelectedJob(null)
+      setInvoiceReviewOpen(false)
       setSelectedJobId(snapshot.selectedJobId || null)
       setSelectedCandidate(snapshot.selectedCandidate || 0)
       restoreReviewState(snapshot)
@@ -738,6 +738,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
 
   const analysis = useMemo(() => bookingAnalysis(selectedJob), [selectedJob])
   const candidate = analysis?.candidates?.[selectedCandidate] || null
+  const invoiceFile = selectedJob && candidate && invoiceReviewFile(selectedJob, candidate)
   const openBookingJobs = useMemo(
     () =>
       jobs.filter(
@@ -826,20 +827,12 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     !!pendingBudgetActions ||
     !!pendingEarmarkActions ||
     !!pendingPlannerQuestion
-  const hasPendingReview = hasOpenReviewWorkflow()
-  const hasPlannerQuestionOpen = pendingPlannerQuestion?.status === 'OPEN'
-  const isComposingPrompt =
-    prompt.trim().length > 0 || files.length > 0 || visibleMentions.length > 0
-  const avatarFrame = useAiAvatar({
-    messages,
-    busy,
-    chatStarted,
-    hasPendingReview,
-    hasPlannerQuestionOpen,
-    isComposingPrompt
-  })
 
   const openAgentReviewQueueItem = (item: AgentReviewQueueItem) => {
+    if (item.anchorId === 'ai-review-booking' && invoiceFile) {
+      setInvoiceReviewOpen(true)
+      return
+    }
     document.getElementById(item.anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -928,6 +921,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     setMessages([])
     resetAgentSession()
     selectJob(null)
+    setInvoiceReviewOpen(false)
     resetReviewState()
     setFiles([])
     setPrompt('')
@@ -1002,6 +996,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
             date: reviewCandidate.date,
             type: reviewCandidate.type,
             sphere: reviewCandidate.sphere,
+            primaryClassificationValueId: reviewCandidate.primaryClassificationValueId,
             mode: 'GROSS',
             grossAmount: reviewCandidate.grossAmount,
             vatRate: reviewCandidate.vatRate ?? 0,
@@ -1035,24 +1030,6 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     })
   }
 
-  const openBookingDraftFromJobId = async (jobId: number) => {
-    const job =
-      selectedJob?.id === jobId ? selectedJob : await window.api.ai.jobs.get({ id: jobId })
-    const jobAnalysis = bookingAnalysis(job)
-    if (!jobAnalysis) {
-      notify('error', 'Für diesen KI-Auftrag fehlt ein Buchungsvorschlag.')
-      return
-    }
-    const draftIndex = firstOpenCandidateIndex(job)
-    const draftCandidate = jobAnalysis.candidates[draftIndex]
-    if (!draftCandidate || isCandidateApproved(draftCandidate, job)) {
-      notify('info', 'Dieser KI-Buchungsvorschlag ist bereits gebucht.')
-      return
-    }
-    selectJob(job, draftIndex)
-    openBookingDraftForCandidate(job, draftCandidate, draftIndex)
-  }
-
   const processDocuments = async (userPrompt: string) => {
     if (!files.length) throw new Error('Bitte mindestens eine Datei anhängen.')
     const encoded = await Promise.all(
@@ -1076,6 +1053,8 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
       throw new Error(processed.error || 'KI-Verarbeitung fehlgeschlagen.')
     }
     selectJob(processed)
+    setInvoiceReviewOpen(true)
+    void loadMentionOptions()
     const processedAnalysis = processed.result as TAiBookingAnalysisResult | undefined
     const sourceUnitCount = new Set(
       (processedAnalysis?.candidates || []).map(
@@ -1087,8 +1066,8 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
       title: sourceUnitCount > 1 ? 'Stapel-Review vorbereitet' : 'Buchungsvorschlag vorbereitet',
       body:
         sourceUnitCount > 1
-          ? 'Ich habe die Anhänge bzw. PDF-Seiten getrennt ausgewertet und einen Sammel-Review mit einzelnen Buchungsvorschlägen erstellt. Prüfe die Felder unten und buche erst danach.'
-          : 'Ich habe aus den Anhängen einen Review-Vorschlag erstellt. Prüfe die Felder unten und buche erst danach.',
+          ? 'Ich habe die Belege getrennt ausgewertet. Prüfe die Vorschläge einzeln vor dem Buchen.'
+          : 'Der Buchungsvorschlag ist bereit. Prüfe die erkannten Daten vor dem Buchen.',
       meta: [
         `${processed.fileCount} Datei(en)`,
         sourceUnitCount > 1 ? `${sourceUnitCount} Quellen` : null,
@@ -1110,9 +1089,8 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
         dataBase64: await fileToBase64(file)
       }))
     )
-    const type = routeTextType(userPrompt || 'Analysiere die angehängten Dateien für VereinO.')
     const job = await window.api.ai.jobs.create({
-      type: type === 'REPORT_TEXT' ? 'REPORT_TEXT' : 'MEMBER_TEXT',
+      type: routeTextType(userPrompt),
       title: userPrompt.trim() || (files.length === 1 ? files[0].name : `${files.length} Dateien`),
       prompt:
         userPrompt ||
@@ -1145,8 +1123,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
         userPrompt,
         title: 'Bankimport geprüft',
         toolName: 'ai.bankImports.reviewOpen',
-        data: result,
-        type: 'REPORT_TEXT'
+        data: result
       })
       setBankReview(
         filterBankReviewByAiText(
@@ -1183,7 +1160,6 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
         toolName:
           'reports.export + reports.summary + reports.monthly + reports.cashBalance + vouchers.list + payments.status',
         data: reportData,
-        type: 'REPORT_TEXT',
         filePath: result.filePath
       })
       notify('success', `Report exportiert: ${result.filePath}`, 6000, {
@@ -1257,7 +1233,6 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     title: string
     toolName: string
     data: unknown
-    type?: TAiTextGenerateInput['type']
     filePath?: string
   }) => {
     const promptForModel = [
@@ -1283,7 +1258,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
       input.userPrompt
     ].join('\n')
     const job = await window.api.ai.jobs.create({
-      type: input.type === 'MEMBER_MESSAGE' ? 'MEMBER_TEXT' : 'REPORT_TEXT',
+      type: routeTextType(input.userPrompt),
       title: input.title,
       prompt: promptForModel
     })
@@ -1366,8 +1341,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
         userPrompt,
         title: 'Offene Mitgliedsbeiträge',
         toolName: 'payments.status + payments.suggestVouchers',
-        data,
-        type: 'REPORT_TEXT'
+        data
       })
       return
     }
@@ -1531,7 +1505,6 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
         userPrompt,
         title: 'Mitgliederabfrage',
         toolName: 'members.list',
-        type: 'MEMBER_MESSAGE',
         data: {
           summary: {
             total: members.length,
@@ -1839,7 +1812,6 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
         userPrompt,
         title: 'Tags und Kategorien',
         toolName: 'tags.list + budgets.list + bindings.list',
-        type: 'REPORT_TEXT',
         data: {
           tags,
           budgets: budgetRows,
@@ -3150,9 +3122,8 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
 
   const processText = async (userPrompt: string) => {
     const promptForModel = buildConversationPrompt(userPrompt)
-    const type = routeTextType(promptForModel)
     const job = await window.api.ai.jobs.create({
-      type: type === 'REPORT_TEXT' ? 'REPORT_TEXT' : 'MEMBER_TEXT',
+      type: routeTextType(userPrompt),
       title: userPrompt.slice(0, 80),
       prompt: promptForModel
     })
@@ -3218,7 +3189,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
       title: draft.title,
       body: draft.body,
       meta: [
-        typeLabel(type === 'REPORT_TEXT' ? 'REPORT_TEXT' : 'MEMBER_TEXT'),
+        typeLabel(processed.type),
         formatAiUsage(processed.usage)
       ]
         .filter(Boolean)
@@ -3830,7 +3801,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
       pushMessage({
         role: 'user',
         body: userPrompt || 'Bitte die angehängten Dateien prüfen.',
-        meta: files.length ? `${files.length} Anhang/Anhänge` : undefined
+        attachments: filePreviews
       })
       setPrompt('')
       setPromptCursor(0)
@@ -4396,7 +4367,7 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     pushMessage({
       role: 'user',
       body: userPrompt || 'Bitte die angehängten Dateien prüfen.',
-      meta: files.length ? `${files.length} Anhang/Anhänge` : undefined
+      attachments: filePreviews
     })
     try {
       if (!files.length && (await applyPaymentAccountFollowup(userPrompt))) {
@@ -4430,32 +4401,42 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     selectJob({ ...selectedJob, result: nextResult }, selectedCandidate)
   }
 
-  const saveCandidate = async () => {
-    if (!selectedJob || !analysis) return selectedJob
-    return window.api.ai.jobs.updateCandidate({ id: selectedJob.id, result: analysis })
-  }
-
-  const approveCandidate = async () => {
-    if (!selectedJob || !analysis) return
+  const approveCandidate = async (edited?: TAiBookingCandidate) => {
+    if (!selectedJob || !analysis) return false
     const currentCandidate = analysis.candidates[selectedCandidate]
     if (isCandidateApproved(currentCandidate, selectedJob)) {
       notify('info', 'Dieser KI-Buchungsvorschlag ist bereits gebucht.')
-      return
+      return false
     }
     setBusy(true)
     try {
-      await saveCandidate()
+      await window.api.ai.jobs.updateCandidate({
+        id: selectedJob.id,
+        result: edited ? {
+          ...analysis,
+          candidates: analysis.candidates.map((item, index) => index === selectedCandidate ? edited : item)
+        } : analysis
+      })
       const res = await window.api.ai.jobs.approveCandidate({
         id: selectedJob.id,
         candidateIndex: selectedCandidate
       })
       notify('success', `Buchung ${res.voucherNo} erstellt.`)
       const refreshed = await window.api.ai.jobs.get({ id: selectedJob.id })
-      selectJob(refreshed, selectedCandidate)
+      if (hasOpenBookingCandidates(refreshed)) {
+        selectJob(refreshed, firstOpenCandidateIndex(refreshed))
+      } else {
+        selectJob(null)
+        setMessages(messages => messages.map(message => message.jobId === refreshed.id && message.reviewable
+          ? { ...message, title: 'Gebucht', body: 'Alle Buchungsvorschläge wurden übernommen.', reviewable: false, isStreaming: false, displayBody: undefined }
+          : message))
+      }
       await loadJobs()
       onBooked?.()
+      return true
     } catch (error: any) {
       notify('error', error?.message || String(error))
+      return false
     } finally {
       setBusy(false)
     }
@@ -4465,6 +4446,8 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     try {
       const job = await window.api.ai.jobs.get({ id })
       selectJob(job)
+      setInvoiceReviewOpen(!!bookingAnalysis(job))
+      setShowHistory(false)
       const result = job.result as any
       if (result?.body) {
         pushMessage({
@@ -4481,40 +4464,24 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
     }
   }
 
-  const renderComposer = (placement: 'initial' | 'followup') => (
-    <AiComposer
-      provider={settings.provider}
-      placement={placement}
-      busy={busy}
-      prompt={prompt}
-      files={files}
-      filePreviews={filePreviews}
-      visibleMentions={visibleMentions}
-      isDraggingFiles={isDraggingFiles}
-      promptInputRef={promptInputRef}
-      fileInputRef={fileInputRef}
-      onPromptChange={(value, cursor) => {
-        setPrompt(value)
-        setPromptCursor(cursor)
-      }}
-      onCursorSync={syncPromptCursor}
-      onSubmit={() => void submitPrompt()}
-      onAppendFiles={appendFiles}
-      onRemoveFile={removeFile}
-      onInsertMention={insertMention}
-      onDragEnter={handleComposerDragEnter}
-      onDragOver={handleComposerDragOver}
-      onDragLeave={handleComposerDragLeave}
-      onDrop={handleComposerDrop}
-    />
+  const candidateTabs = selectedJob && analysis && analysis.candidates.length > 1 && (
+    <div className="ai-candidate-tabs">
+      {analysis.candidates.map((item, index) => {
+        const booked = isCandidateApproved(item, selectedJob)
+        return <button key={index} type="button"
+          className={`${index === selectedCandidate ? 'active' : ''} ${booked ? 'is-booked' : 'is-open'}`}
+          onClick={() => { setSelectedCandidate(index); setInvoiceReviewOpen(true) }}>
+          <span>{candidateSourceLabel(item) || `Vorschlag ${index + 1}`}</span>
+          <small>{booked ? 'Gebucht' : 'Offen'}</small>
+        </button>
+      })}
+    </div>
   )
 
   return (
     <div className="page-content ai-page ai-assistant-page">
       <AiAssistantHeader
         busy={busy}
-        hasPendingReview={hasPendingReview}
-        avatarFrame={avatarFrame}
         hasApiKey={settings.hasApiKey}
         chatStarted={chatStarted}
         onNewChat={startNewChat}
@@ -4526,30 +4493,11 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
       />
 
       <div className="ai-assistant-layout">
-        <main className="ai-chat-surface">
-          {!chatStarted && (
-            <section className="ai-welcome">
-              <h2>Schön, dich zu sehen. Was möchtest du erledigen?</h2>
-            </section>
-          )}
-
-          {!chatStarted && renderComposer('initial')}
-
-          {!chatStarted && (
-            <div className="ai-prompt-examples">
-              {PROMPT_EXAMPLES.map((example) => (
-                <button key={example} type="button" onClick={() => setPrompt(example)}>
-                  {example}
-                </button>
-              ))}
-            </div>
-          )}
-
+        <AiChatScroll key={activeOrganizationId} messages={messages} visible={chatStarted}>
           <AiMessageList
             messages={messages}
             onOpenVoucher={(mention) => void openVoucherMention(mention)}
             onOpenJob={(id) => void openJob(id)}
-            onOpenBookingDraftFromJob={(id) => void openBookingDraftFromJobId(id)}
             onOpenMessageDraft={openMessageBookingDraft}
             onOpenDonationReceipt={onOpenDonationReceipt}
             onShowFile={(path) => void window.api.shell.showItemInFolder(path)}
@@ -4729,36 +4677,22 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
             />
           )}
 
-          {selectedJob && analysis && candidate && (
+          {selectedJob && candidate && invoiceFile && (
+            <AiInvoiceReview
+              key={selectedJob.id}
+              index={selectedCandidate}
+              open={invoiceReviewOpen}
+              source={invoiceFile}
+              candidate={candidate}
+              options={invoiceReviewOptions}
+              tabs={candidateTabs}
+              onClose={() => setInvoiceReviewOpen(false)}
+              onApprove={approveCandidate}
+            />
+          )}
+          {selectedJob && candidate && !invoiceFile && (
             <section id="ai-review-booking" className="card ai-review-card">
-              {selectedJob.usage && (
-                <div className="ai-usage-row" title={selectedJob.usage.pricingNote || undefined}>
-                  <span>KI-Nutzung</span>
-                  <strong>{formatAiUsage(selectedJob.usage)}</strong>
-                </div>
-              )}
-              {analysis.candidates.length > 1 && (
-                <div className="ai-candidate-tabs">
-                  {analysis.candidates.map((item, idx) => {
-                    const booked = isCandidateApproved(item, selectedJob)
-                    return (
-                      <button
-                        key={idx}
-                        className={[
-                          idx === selectedCandidate ? 'active' : '',
-                          booked ? 'is-booked' : 'is-open'
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        onClick={() => setSelectedCandidate(idx)}
-                      >
-                        <span>{candidateSourceLabel(item) || `Vorschlag ${idx + 1}`}</span>
-                        <small>{booked ? 'Gebucht' : 'Offen'}</small>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
+              {candidateTabs}
               <CandidateEditor
                 job={selectedJob}
                 candidate={candidate}
@@ -4766,16 +4700,38 @@ export default function AiAssistantController({ notify, onBooked, onOpenDonation
                 paymentAccounts={paymentAccounts}
                 busy={busy}
                 onChange={updateCandidate}
-                onApprove={approveCandidate}
-                onOpenDraft={() =>
-                  openBookingDraftForCandidate(selectedJob, candidate, selectedCandidate)
-                }
+                onApprove={() => void approveCandidate()}
+                onOpenDraft={() => openBookingDraftForCandidate(selectedJob, candidate, selectedCandidate)}
               />
             </section>
           )}
+        </AiChatScroll>
 
-          {chatStarted && renderComposer('followup')}
-        </main>
+        <AiComposer
+          provider={settings.provider}
+          placement={chatStarted ? 'followup' : 'initial'}
+          busy={busy}
+          prompt={prompt}
+          files={files}
+          filePreviews={filePreviews}
+          visibleMentions={visibleMentions}
+          isDraggingFiles={isDraggingFiles}
+          promptInputRef={promptInputRef}
+          fileInputRef={fileInputRef}
+          onPromptChange={(value, cursor) => {
+            setPrompt(value)
+            setPromptCursor(cursor)
+          }}
+          onCursorSync={syncPromptCursor}
+          onSubmit={() => void submitPrompt()}
+          onAppendFiles={appendFiles}
+          onRemoveFile={removeFile}
+          onInsertMention={insertMention}
+          onDragEnter={handleComposerDragEnter}
+          onDragOver={handleComposerDragOver}
+          onDragLeave={handleComposerDragLeave}
+          onDrop={handleComposerDrop}
+        />
       </div>
 
       {showHistory && (

@@ -11,7 +11,7 @@ export interface BatchAssignDropdownProps {
     paymentMethod?: 'BAR' | 'BANK'
     paymentAccountId?: number | null
     sphere?: 'IDEELL' | 'ZWECK' | 'VERMOEGEN' | 'WGB'
-    primaryClassificationValueId?: number | null
+    primaryClassificationValueId?: number
     type?: 'IN' | 'OUT' | 'TRANSFER' | 'INTERNAL'
     from?: string
     to?: string
@@ -27,8 +27,25 @@ export interface BatchAssignDropdownProps {
 
 type Mode = 'EARMARK' | 'TAGS' | 'BUDGET'
 
-export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, currentFilters, onApplied, notify, tooltip }: BatchAssignDropdownProps) {
-  const [mode, setMode] = useState<Mode>('EARMARK')
+export default function BatchAssignDropdown({ tooltip, ...props }: BatchAssignDropdownProps) {
+  return (
+    <FilterDropdown
+      trigger={<AppIcon icon={IconTags} size="action" />}
+      title="Batch zuweisen"
+      alignRight
+      width={460}
+      ariaLabel="Batch zuweisen"
+      buttonTitle="Batch zuweisen"
+      colorVariant="action"
+      tooltip={tooltip}
+    >
+      <BatchAssignForm key={JSON.stringify(props.currentFilters)} {...props} />
+    </FilterDropdown>
+  )
+}
+
+export function BatchAssignForm({ earmarks, tagDefs, budgets, currentFilters, onApplied, notify, total }: Omit<BatchAssignDropdownProps, 'tooltip'> & { total?: number }) {
+  const [mode, setMode] = useState<Mode>(earmarks.length ? 'EARMARK' : 'TAGS')
   const [earmarkId, setEarmarkId] = useState<number | ''>('')
   const [budgetId, setBudgetId] = useState<number | ''>('')
   const [onlyWithout, setOnlyWithout] = useState<boolean>(false)
@@ -37,13 +54,12 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
   const [selectedTags, setSelectedTags] = useState<string[]>([])
 
   const [busy, setBusy] = useState(false)
-  const [affectedCount, setAffectedCount] = useState<number | null>(null)
+  const [loadedCount, setLoadedCount] = useState<number | null>(null)
+  const affectedCount = total ?? loadedCount
   const [loadingCount, setLoadingCount] = useState<boolean>(false)
   const [confirm, setConfirm] = useState<boolean>(false)
 
-  const hasAnyFilter = useMemo(() => {
-    return Object.keys(currentFilters).some((k) => (currentFilters as any)[k] != null && (currentFilters as any)[k] !== '')
-  }, [currentFilters])
+  const hasAnyFilter = Object.values(currentFilters).some(value => value != null && String(value).trim() !== '')
 
   const selectedEarmark = earmarks.find((e) => e.id === (typeof earmarkId === 'number' ? earmarkId : -1))
 
@@ -56,26 +72,24 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
   const removeTag = (name: string) => setSelectedTags((prev) => prev.filter((t) => t.toLowerCase() !== name.toLowerCase()))
 
   const tagsToApply = useMemo(() => {
-    if (selectedTags.length) return selectedTags
-    return (tagInput || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
+    const pending = tagInput.split(',').map(tag => tag.trim()).filter(Boolean)
+    return [...new Set([...selectedTags, ...pending])]
   }, [selectedTags, tagInput])
 
   useEffect(() => {
+    if (total != null || !hasAnyFilter) return
     let alive = true
     ;(async () => {
       setLoadingCount(true)
       try {
-        const res = await (window as any).api?.vouchers?.list?.({
+        const res = await window.api.vouchers.list({
           limit: 1,
           offset: 0,
           ...currentFilters
         })
-        if (alive) setAffectedCount(res?.total ?? 0)
+        if (alive) setLoadedCount(res.total)
       } catch {
-        if (alive) setAffectedCount(null)
+        if (alive) setLoadedCount(null)
       } finally {
         if (alive) setLoadingCount(false)
       }
@@ -83,7 +97,7 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
     return () => {
       alive = false
     }
-  }, [currentFilters])
+  }, [currentFilters, total, hasAnyFilter])
 
   const validate = (): string | null => {
     if (mode === 'EARMARK' && !earmarkId) return 'Bitte eine Zweckbindung wählen'
@@ -117,32 +131,16 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
     try {
       setBusy(true)
 
-      if (mode === 'EARMARK') {
-        const payload: any = { ...batchFilters(), earmarkId: Number(earmarkId) }
-        if (onlyWithout) payload.onlyWithout = true
-        const res = await (window as any).api?.vouchers?.batchAssignEarmark?.(payload)
-        const n = res?.updated ?? 0
-        notify('success', `${n} Buchung(en) aktualisiert`)
-        onApplied(n)
-      }
-
-      if (mode === 'TAGS') {
-        const res = await (window as any).api?.vouchers?.batchAssignTags?.({ tags: tagsToApply, ...batchFilters() })
-        const n = res?.updated ?? 0
-        notify('success', `${n} Buchung(en) aktualisiert`)
-        onApplied(n)
-      }
-
-      if (mode === 'BUDGET') {
-        const payload: any = { ...batchFilters(), budgetId: Number(budgetId) }
-        if (onlyWithout) payload.onlyWithout = true
-        const res = await (window as any).api?.vouchers?.batchAssignBudget?.(payload)
-        const n = res?.updated ?? 0
-        notify('success', `${n} Buchung(en) aktualisiert`)
-        onApplied(n)
-      }
-
+      const filters = batchFilters()
+      const { vouchers } = window.api
+      const { updated } = mode === 'EARMARK'
+        ? await vouchers.batchAssignEarmark({ ...filters, earmarkId: Number(earmarkId), onlyWithout })
+        : mode === 'BUDGET'
+          ? await vouchers.batchAssignBudget({ ...filters, budgetId: Number(budgetId), onlyWithout })
+          : await vouchers.batchAssignTags({ ...filters, tags: [tagsToApply[0], ...tagsToApply.slice(1)] })
+      notify('success', `${updated} ${updated === 1 ? 'Buchung' : 'Buchungen'} aktualisiert`)
       setConfirm(false)
+      onApplied(updated)
     } catch (e: any) {
       notify('error', e?.message || String(e))
     } finally {
@@ -151,17 +149,7 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
   }
 
   return (
-    <FilterDropdown
-      trigger={<AppIcon icon={IconTags} size="action" />}
-      title="Batch zuweisen"
-      hasActiveFilters={false}
-      alignRight
-      width={460}
-      ariaLabel="Batch zuweisen"
-      buttonTitle="Batch zuweisen"
-      colorVariant="action"
-      tooltip={tooltip}
-    >
+    <>
       <div className="filter-dropdown__mode">
         <button type="button" className={`btn ${mode === 'EARMARK' ? 'primary' : ''}`} onClick={() => { setMode('EARMARK'); setConfirm(false) }}>
           Zweckbindung
@@ -178,7 +166,7 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
         <>
           <div className="filter-dropdown__field filter-dropdown__field--mt">
             <label className="filter-dropdown__label">Zweckbindung</label>
-            <select className="input" value={earmarkId as any} onChange={(e) => setEarmarkId(e.target.value ? Number(e.target.value) : '')}>
+            <select className="input" aria-label="Zweckbindung" value={earmarkId} onChange={(e) => setEarmarkId(e.target.value ? Number(e.target.value) : '')}>
               <option value="">— bitte wählen —</option>
               {earmarks.map((em) => (
                 <option key={em.id} value={em.id}>
@@ -204,7 +192,7 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
         <>
           <div className="filter-dropdown__field filter-dropdown__field--mt">
             <label className="filter-dropdown__label">Budget</label>
-            <select className="input" value={budgetId as any} onChange={(e) => setBudgetId(e.target.value ? Number(e.target.value) : '')}>
+            <select className="input" aria-label="Budget" value={budgetId} onChange={(e) => setBudgetId(e.target.value ? Number(e.target.value) : '')}>
               <option value="">— bitte wählen —</option>
               {budgets.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -227,19 +215,20 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
             <input
               className="input"
               placeholder="Tags, kommasepariert …"
+              aria-label="Tags hinzufügen"
               value={tagInput}
               onChange={(e) => setTagInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && tagInput.trim()) {
                   e.preventDefault()
-                  addTag(tagInput.trim())
+                  setSelectedTags(tagsToApply)
                   setTagInput('')
                 }
               }}
             />
           </div>
 
-          {(selectedTags.length > 0 || tagDefs.length > 0) && (
+          {selectedTags.length > 0 && (
             <div className="filter-dropdown__chips">
               {selectedTags.map((t) => {
                 const def = tagDefs.find((td) => td.name.toLowerCase() === t.toLowerCase())
@@ -269,8 +258,10 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
         </>
       )}
 
-      <div className="filter-dropdown__info">
-        {loadingCount ? 'Lade …' : affectedCount !== null ? `${affectedCount} Buchung(en) betroffen` : '—'}
+      <div className="filter-dropdown__info" role="status">
+        {!hasAnyFilter ? 'Bitte zuerst mindestens einen Filter setzen.' : loadingCount ? 'Lade …' : affectedCount !== null
+          ? `${affectedCount} Treffer auf allen Seiten. Stornierte Buchungen und Stornos bleiben unverändert.`
+          : 'Trefferzahl konnte nicht geladen werden.'}
       </div>
 
       {!confirm ? (
@@ -278,7 +269,7 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
           <button
             className="btn primary"
             type="button"
-            disabled={busy || loadingCount || affectedCount === 0}
+            disabled={busy || loadingCount || !hasAnyFilter || !affectedCount}
             onClick={() => {
               const err = validate()
               if (err) {
@@ -294,18 +285,19 @@ export default function BatchAssignDropdown({ earmarks, tagDefs, budgets, curren
       ) : (
         <div className="filter-dropdown__confirm">
           <div className="filter-dropdown__confirm-text">
-            {affectedCount != null ? `Wirklich ${affectedCount} Buchung(en) aktualisieren?` : 'Wirklich aktualisieren?'}
+            {mode === 'TAGS' ? 'Tags hinzufügen' : mode === 'BUDGET' ? 'Budget zuweisen' : 'Zweckbindung zuweisen'}
+            {mode !== 'TAGS' && !onlyWithout ? ' und bestehende Zuordnungen ersetzen' : ''}?
           </div>
           <div className="filter-dropdown__actions filter-dropdown__actions--end">
-            <button className="btn" type="button" onClick={() => setConfirm(false)} disabled={busy}>
+            <button className="btn" type="button" autoFocus onClick={() => setConfirm(false)} disabled={busy}>
               Abbrechen
             </button>
-            <button className="btn primary" type="button" onClick={run} disabled={busy || affectedCount === 0}>
+            <button className="btn primary" type="button" onClick={run} disabled={busy || loadingCount || !hasAnyFilter || !affectedCount}>
               Ja
             </button>
           </div>
         </div>
       )}
-    </FilterDropdown>
+    </>
   )
 }

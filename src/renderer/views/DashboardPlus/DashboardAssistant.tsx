@@ -3,6 +3,7 @@ import { IconArrowUp, IconSparkles, IconMessagePlus } from '@tabler/icons-react'
 import type { ReportBookingSource, ReportScope } from '../../../../shared/aiReporting'
 import type { TAiAgentRunOutput } from '../../../../electron/main/ipc/schemas'
 import ReportAnswerCard from '../../components/ai/ReportAnswerCard'
+import { AiWaveBackground } from '../../components/layout/AiWaveBackground'
 import { addDataChangedListener } from '../../utils/refresh'
 import { AiMarkdown } from '../AI/AiMarkdown'
 import { openAgentReview } from '../../utils/aiAgentHandoff'
@@ -138,7 +139,8 @@ export default function DashboardAssistant({
     }
   }
   return (
-    <section className="dp-assistant" aria-label="Dashboard KI">
+    <section className="dp-assistant ai-wave-panel" aria-label="Dashboard KI" data-busy={busy}>
+      <AiWaveBackground variant="panel" running={busy} />
       <div className="dp-assistant-intro">
         <IconSparkles size={23} className={busy ? 'dp-assistant-icon--busy' : undefined} aria-hidden="true" />
         <div className="dp-assistant-heading">

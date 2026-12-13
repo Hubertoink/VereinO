@@ -1,7 +1,8 @@
 import { getDb, withTransaction } from '../db/database'
 import { ensureAiTables } from '../db/migrations'
+import type { TAiJobType } from '../ipc/schemas'
 
-export type AiJobType = 'BOOKING_FROM_DOCUMENTS' | 'MEMBER_TEXT' | 'REPORT_TEXT'
+export type AiJobType = TAiJobType
 export type AiJobStatus = 'DRAFT' | 'QUEUED' | 'PROCESSING' | 'NEEDS_REVIEW' | 'APPROVED' | 'REJECTED' | 'FAILED'
 export type AiResultKind = 'BOOKING_CANDIDATE' | 'TEXT_DRAFT'
 

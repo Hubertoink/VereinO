@@ -3,6 +3,7 @@ import { CameraAttachmentButton } from '../../components/booking/CameraAttachmen
 import { useWorkYear } from '../../context/WorkYearContext'
 import { workYearRange } from '../../utils/workYear'
 import OpeningBalanceRows from '../../components/booking/OpeningBalanceRows'
+import BookingAccountHeading from '../../components/booking/BookingAccountHeading'
 import ResponsiveSearch, { type ResponsiveSearchHandle } from '../../components/common/ResponsiveSearch'
 import ModalHeader, { ModalCloseButton } from '../../components/ModalHeader'
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
@@ -875,6 +876,12 @@ export default function JournalView({
         <div className="journal-view" data-tutorial="classic" aria-busy={rowsLoading}>
             {/* Filter Toolbar */}
             <div className="journal-filter-controls">
+                <BookingAccountHeading accounts={paymentAccounts} accountId={activeFilterPaymentAccountId}
+                    onChange={id => {
+                        activeSetFilterPM(null)
+                        activeSetFilterPaymentAccountId(id)
+                        activeSetPage(1)
+                    }} />
                 <ResponsiveSearch ref={searchInputRef} wide value={activeQ}
                     onChange={value => { activeSetQ(value); activeSetPage(1) }} label="Suche"
                     placeholder="Suche (#ID, Text, Datum z. B. Juni, Juni 2026 oder 26.06.2026 …)" />
@@ -882,31 +889,6 @@ export default function JournalView({
                     {!stornoPairIds && !activeFilterType && !activeFilterSphere && !activeFilterPrimaryClassificationValueId && !activeFilterTag &&
                         <OpeningBalanceRows accounts={paymentAccounts} assignmentName={row => row.kind === 'budget' ? budgetNames.get(row.id) : earmarks.find(e => e.id === row.id)?.name} filters={{ from: activeFrom, to: activeTo, paymentAccountId: activeFilterPaymentAccountId,
                             paymentMethod: activeFilterPM, budgetId: activeFilterBudgetId, earmarkId: activeFilterEarmark, q: activeQ }} />}
-                {/* Active filter chips stay beside the search field to keep the toolbar compact. */}
-                {chips.length > 0 && (
-                    <div className="journal-filter-chips">
-                        {chips.map((c) => {
-                            const bg = c.color || undefined
-                            const fg = bg ? (parseInt(bg.slice(1), 16) > 0x7fffff ? '#222' : '#fff') : undefined
-                            return (
-                                <span key={c.key} className="chip" style={bg ? { background: bg, color: fg, borderColor: bg } : undefined}>
-                                    {c.label}
-                                    <button className="chip-x" onClick={c.clear} aria-label={`Filter ${c.key} löschen`} style={bg ? { color: fg } : undefined}><AppIcon icon={IconX} size="inline" /></button>
-                                </span>
-                            )
-                        })}
-                        {hasActiveFilters && (
-                            <button
-                                className="btn ghost"
-                                title="Alle Filter zurücksetzen"
-                                onClick={resetAllFilters}
-                                style={{ padding: '4px 8px', color: 'var(--accent)' }}
-                            >
-                                <AppIcon icon={IconX} size="control" />
-                            </button>
-                        )}
-                    </div>
-                )}
 
                 <div className="journal-filter-toolbar">
                 {/* Filter-Cluster: Zeit- und Meta-Filter */}
@@ -1117,6 +1099,31 @@ export default function JournalView({
                 </div>
                     </div>
                 </div>
+
+            {chips.length > 0 && (
+                <div className="journal-filter-chips" role="group" aria-label="Aktive Buchungsfilter">
+                    {chips.map((c) => {
+                        const bg = c.color || undefined
+                        const fg = bg ? (parseInt(bg.slice(1), 16) > 0x7fffff ? '#222' : '#fff') : undefined
+                        return (
+                            <span key={c.key} className="chip" style={bg ? { background: bg, color: fg, borderColor: bg } : undefined}>
+                                {c.label}
+                                <button className="chip-x" onClick={c.clear} aria-label={`Filter ${c.key} löschen`} style={bg ? { color: fg } : undefined}><AppIcon icon={IconX} size="inline" /></button>
+                            </span>
+                        )
+                    })}
+                    {hasActiveFilters && (
+                        <button
+                            className="btn ghost"
+                            title="Alle Filter zurücksetzen"
+                            onClick={resetAllFilters}
+                            style={{ padding: '4px 8px', color: 'var(--accent)' }}
+                        >
+                            <AppIcon icon={IconX} size="control" />
+                        </button>
+                    )}
+                </div>
+            )}
 
             {/* Filter Totals */}
             <FilterTotals

@@ -4,7 +4,7 @@ import CategoryIcon from '../common/CategoryIcon'
 import ModalHeader, { ModalCloseButton } from '../ModalHeader'
 import { useInvoicePaste } from '../../hooks/useInvoicePaste'
 import type { PartyCreationSource } from '../../utils/partyCreationSource'
-import { extractPrintedAmounts, resolveInvoiceSources, type InvoiceSource, type SourcePage } from '../../utils/invoiceSources'
+import { extractPrintedAmounts, invoiceSourceFrame, resolveInvoiceSources, type InvoiceSource, type SourcePage } from '../../utils/invoiceSources'
 import InvoiceFileName from './InvoiceFileName'
 import InvoiceAnalysisInfo from './InvoiceAnalysisInfo'
 import BookingKindSwitch from '../booking/BookingKindSwitch'
@@ -66,7 +66,7 @@ type EarmarkOption = {
   isActive?: number
 }
 
-type BookingMeta = Pick<QA, 'type' | 'sphere' | 'primaryClassificationValueId' | 'paymentMethod' | 'paymentAccountId'>
+type BookingMeta = Pick<QA, 'type' | 'sphere' | 'primaryClassificationValueId' | 'paymentMethod' | 'paymentAccountId'> & { vatRate?: number }
 type PrimaryClassification = { id: number; name: string; color?: string | null; icon?: string | null }
 
 function bookingMetaFromGuidance(guidance?: InvoiceAiGuidance): BookingMeta {
@@ -254,6 +254,7 @@ function mergeInvoiceFields(
 export default function LocalInvoiceScanModal({
   onClose,
   onCreateInvoice,
+  bookingReview,
   budgetsForEdit,
   earmarks,
   tagDefs,
@@ -271,6 +272,10 @@ export default function LocalInvoiceScanModal({
   onClose: () => void
   intakeHeader?: import('react').ReactNode
   onCreateInvoice: (result: LocalInvoiceScanResult) => Promise<boolean> | boolean
+  bookingReview?: {
+    page?: number | null
+    onBook: (result: LocalInvoiceScanResult) => Promise<boolean>
+  }
   budgetsForEdit: BudgetOption[]
   earmarks: EarmarkOption[]
   tagDefs: Array<{ id: number; name: string; color?: string | null }>
@@ -337,8 +342,11 @@ export default function LocalInvoiceScanModal({
   const [pdfPageSize, setPdfPageSize] = useState({ width: 595, height: 842 })
   const [fieldSources, setFieldSources] = useState<InvoiceSource[]>([])
   const [sourcePages, setSourcePages] = useState<Record<number, SourcePage>>({})
-  const locatedSources = useMemo(() => resolveInvoiceSources(fieldSources, sourcePages, fields, manuallyEditedRef.current),
-    [fieldSources, sourcePages, fields])
+  const reviewPage = bookingReview?.page
+  const locatedSources = useMemo(() => {
+    const pages = reviewPage ? (sourcePages[reviewPage] ? { [reviewPage]: sourcePages[reviewPage] } : {}) : sourcePages
+    return resolveInvoiceSources(fieldSources, pages, fields, manuallyEditedRef.current)
+  }, [fieldSources, sourcePages, fields, reviewPage])
   const [activeSource, setActiveSource] = useState<LocalInvoicePickerField | null>(null)
   const [showSources, setShowSources] = useState(true)
   const [ocrWordsByPage, setOcrWordsByPage] = useState<Record<number, OcrWord[]>>({})
@@ -712,6 +720,9 @@ export default function LocalInvoiceScanModal({
       setFields(current => {
         const next = { ...current }
         for (const key of Object.keys(extracted) as LocalInvoicePickerField[]) {
+          // A reviewed candidate already identifies the party and booking text.
+          // Guessing either from a line item could turn a product into a supplier.
+          if (bookingReview && (key === 'supplier' || key === 'description')) continue
           if (!current[key] && !manuallyEditedRef.current.has(key)) next[key] = extracted[key]
         }
         return next
@@ -720,8 +731,8 @@ export default function LocalInvoiceScanModal({
 
     const applyLocalOcr = async (pdfDocument?: any) => {
       try {
-        if (restored) return null
-        setAnalysisDetails(undefined)
+        if (restored && (!bookingReview || Object.values(restored.sourcePages || {}).some(page => page.words.length))) return null
+        if (!restored) setAnalysisDetails(undefined)
         setAnalysisState('analyzing')
         setAnalysisMessage('Lokale OCR liest den Scan …')
         const images: Array<{ dataBytes: Uint8Array }> = []
@@ -800,7 +811,7 @@ export default function LocalInvoiceScanModal({
       if (requestRef.current !== requestId) return
       if (ocr?.text.length && ocr.text.length >= 20) {
         setDocumentText({ text: ocr.text, embeddedPdfPagesRead: 0 })
-        fillLocalFields(ocr.text, ocr.pages)
+        if (!restored || bookingReview) fillLocalFields(ocr.text, ocr.pages)
 
         setAnalysisState('text-found')
         setAnalysisMessage(`Lokal per OCR erkannt und vorbefüllt · ${ocr.confidence}% Zuversicht.`)
@@ -824,6 +835,7 @@ export default function LocalInvoiceScanModal({
       }
       pdfDocumentRef.current = document
       setPdfPages(document.numPages || 1)
+      if (reviewPage && reviewPage <= document.numPages) setPdfPage(reviewPage)
 
       const pageTexts: string[] = []
       const locatedPages: Record<number, SourcePage> = {}
@@ -859,7 +871,10 @@ export default function LocalInvoiceScanModal({
         if (requestRef.current !== requestId) return
         if (ocr?.text.length && ocr.text.length >= 20) {
           setDocumentText({ text: ocr.text, embeddedPdfPagesRead: 0 })
-          fillLocalFields(ocr.text, ocr.pages)
+          if (!restored || bookingReview) {
+            const pages = reviewPage ? ocr.pages.slice(reviewPage - 1, reviewPage) : ocr.pages
+            fillLocalFields(pages.map(page => page.text).join('\n'), pages)
+          }
 
           setAnalysisState('text-found')
           setAnalysisMessage(
@@ -871,6 +886,9 @@ export default function LocalInvoiceScanModal({
       }
       if (text.length >= 20) {
         if (!restored) fillLocalFields(text, Object.values(locatedPages))
+        else if (bookingReview && locatedPages[reviewPage || 1]) {
+          fillLocalFields(pageTexts[(reviewPage || 1) - 1], [locatedPages[reviewPage || 1]])
+        }
         setAnalysisState('text-found')
         setAnalysisMessage(
           document.numPages > MAX_TEXT_PAGES
@@ -1015,7 +1033,8 @@ export default function LocalInvoiceScanModal({
         return source.boxes.map((box, boxIndex) => (
           <button key={`${index}-${boxIndex}`} type="button"
             className={`local-invoice-scan__source-box${activeSource === source.field ? ' is-active' : ''}`}
-            style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.width}%`, height: `${box.height}%` }}
+            style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.width}%`, height: `${box.height}%`,
+              ...invoiceSourceFrame(box, sourcePages[page]) } as CSSProperties}
             title={`${label}: ${source.text}`} aria-label={`${label}: ${source.text}`}
             onClick={() => {
               focusSource(source.field)
@@ -1060,6 +1079,7 @@ export default function LocalInvoiceScanModal({
       setFields((current) => mergeInvoiceFields(current, result, manuallyEditedRef.current))
       setHasAnalysisWarnings(result.warnings.length > 0)
       setBookingMeta((current) => ({
+        ...(bookingReview ? { vatRate: result.vatRate ?? current.vatRate } : {}),
         type: manualTypeRef.current ? current.type : result.type,
         sphere: isGeneralProfile ? 'IDEELL' : result.sphere,
         primaryClassificationValueId: result.primaryClassificationValueId,
@@ -1108,7 +1128,7 @@ export default function LocalInvoiceScanModal({
     }
   }
 
-  const createInvoice = async () => {
+  const createInvoice = async (submit = onCreateInvoice) => {
     if (!file || duplicateCheckInProgress || isTransferring) return
     const account = paymentAccounts.find((item) => item.id === bookingMeta.paymentAccountId)
     if (!accountsReady || !account) {
@@ -1122,7 +1142,7 @@ export default function LocalInvoiceScanModal({
       // The short outgoing motion makes the hand-off tangible before this
       // review is replaced by the prefilled booking form.
       await new Promise<void>((resolve) => window.setTimeout(resolve, 180))
-      const created = await onCreateInvoice({
+      const created = await submit({
         file,
         fields,
         partyId,
@@ -1177,7 +1197,7 @@ export default function LocalInvoiceScanModal({
             <span className="local-invoice-scan__title-icon">
               <FileTextPlusIcon />
             </span>
-            <h2 id="local-invoice-scan-title">Rechnung erfassen</h2>
+            <h2 id="local-invoice-scan-title">{bookingReview ? 'Buchungsvorschlag prüfen' : 'Rechnung erfassen'}</h2>
           </div>
           <div className="local-invoice-scan__header-actions">
             {aiAvailable && file && (
@@ -1222,7 +1242,7 @@ export default function LocalInvoiceScanModal({
             <section className="local-invoice-scan__preview-panel" aria-label="Dokumentvorschau">
               <div className="local-invoice-scan__panel-heading">
                 <div className="local-invoice-scan__file-info">
-                  <InvoiceFileName file={file} onRename={setFile} disabled={isTransferring} />
+                  <InvoiceFileName file={file} onRename={setFile} disabled={isTransferring || !!bookingReview} />
                   <span>{(file.size / 1024 / 1024).toFixed(2)} MB</span>
                 </div>
                 <div className="local-invoice-scan__preview-actions">
@@ -1267,9 +1287,9 @@ export default function LocalInvoiceScanModal({
                       <FieldPickerIcon />
                     </button>
                   )}
-                  <button type="button" className="btn small" onClick={resetFile}>
+                  {!bookingReview && <button type="button" className="btn small" onClick={resetFile}>
                     Wechseln
-                  </button>
+                  </button>}
                 </div>
               </div>
 
@@ -1505,6 +1525,12 @@ export default function LocalInvoiceScanModal({
                     onChange={(value) => updateField('iban', value)}
                     placeholder="Noch nicht erkannt"
                   />
+                  {bookingReview && <label className="local-invoice-scan__field">
+                    <span>MwSt. (%)</span>
+                    <input type="number" min="0" max="100" step="0.01" className="input"
+                      value={bookingMeta.vatRate ?? ''}
+                      onChange={event => setBookingMeta(current => ({ ...current, vatRate: Number(event.target.value) }))} />
+                  </label>}
                   {isGeneralProfile ? <SelectField
                     label="Kategorie"
                     value={String(bookingMeta.primaryClassificationValueId || '')}
@@ -1820,7 +1846,9 @@ export default function LocalInvoiceScanModal({
 
         {file && <footer className="local-invoice-scan__footer">
           <div className="local-invoice-scan__footer-actions">
-            <button type="button" className={`btn primary${isTransferring ? ' is-transferring' : ''}`} onClick={() => void createInvoice()} disabled={duplicateCheckInProgress || isTransferring}>
+            {bookingReview && <button type="button" className="btn" onClick={() => void createInvoice(bookingReview.onBook)}
+              disabled={!draftReady || aiBusy || duplicateCheckInProgress || isTransferring || amountMismatch}>Jetzt buchen</button>}
+            <button type="button" className={`btn primary${isTransferring ? ' is-transferring' : ''}`} onClick={() => void createInvoice()} disabled={duplicateCheckInProgress || isTransferring || (!!bookingReview && (!draftReady || aiBusy))}>
               {isTransferring ? 'Daten werden übernommen …' : submitLabel}
             </button>
           </div>

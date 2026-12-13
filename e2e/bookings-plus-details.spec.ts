@@ -261,6 +261,45 @@ test('portrait details follow the selected row and keep actions close to their c
   await expect(inspector.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeInViewport()
 })
 
+test('batch assignments require a filter and confirmation and preserve the selected scope', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 560 })
+  await page.setContent('<html data-theme="dark"><body><div id="root"></div></body></html>')
+  await page.addStyleTag({ content: styles })
+  await page.addScriptTag({ content: script })
+  await page.evaluate(() => {
+    const state = window as any
+    const assign = async (payload: unknown) => { state.saved.push(payload); return { updated: 1 } }
+    state.api.vouchers.batchAssignEarmark = assign
+    state.api.vouchers.batchAssignBudget = assign
+  })
+  const filters = page.getByRole('dialog', { name: 'Buchungsfilter' })
+  const batch = filters.getByRole('button', { name: 'Batch zuweisen' })
+  const apply = filters.getByRole('button', { name: 'Übernehmen…' })
+  const open = page.getByRole('button', { name: 'Buchungsfilter', exact: true })
+  await open.click()
+  await batch.click()
+  await expect(apply).toBeDisabled()
+  await filters.getByRole('button', { name: 'Ausgabe', exact: true }).click()
+  for (const [mode, id] of [['Zweckbindung', '3'], ['Budget', '2']]) {
+    await filters.getByRole('button', { name: mode, exact: true }).click()
+    await filters.getByRole('combobox', { name: mode }).selectOption(id)
+    await filters.getByRole('checkbox', { name: 'Nur Buchungen ohne ' + mode }).check()
+    await apply.click()
+    await filters.getByRole('button', { name: 'Abbrechen' }).click()
+    await apply.click()
+    await filters.getByRole('button', { name: 'Ja', exact: true }).click()
+    await expect(filters).toBeHidden()
+    if (mode === 'Zweckbindung') {
+      await open.click()
+      await batch.click()
+    }
+  }
+  expect(await page.evaluate(() => (window as any).saved)).toEqual([
+    { type: 'OUT', earmarkId: 3, onlyWithout: true },
+    { type: 'OUT', budgetId: 2, onlyWithout: true }
+  ])
+})
+
 test('calendar and filters open without moving the list at desktop and mobile widths', async ({ page }, info) => {
   await page.setContent('<html data-theme="light"><body><div id="root"></div></body></html>')
   await page.addStyleTag({ content: styles })
