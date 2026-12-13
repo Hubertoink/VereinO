@@ -7170,6 +7170,8 @@ body:has(.invoice-batch-flyout) .tooltip-portal.tooltip-modal { display: none !i
   background: rgba(0, 0, 0, 0.4);
   animation: modalFadeIn 0.2s ease-out;
 }
+.invoice-backdrop--floating { z-index: 2999; } /* below .journal-fab-cluster */
+.invoice-backdrop--inline { z-index: 29; } /* below .bp-invoice-tools .invoice-batch-flyout */
 .compact-booking-flyout-anchor--journal { bottom: 140px; }
 .compact-booking-flyout-anchor--journal-end { right: 128px; }
 .advances-purchase-flyout-anchor {

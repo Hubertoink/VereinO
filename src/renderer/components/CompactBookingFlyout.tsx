@@ -474,6 +474,7 @@ export default function CompactBookingFlyout({
               value={activeDraftId ?? ''}
               onChange={onSelectDraft}
               ariaLabel="Buchungsreiter wechseln"
+              placeholder="Neue Buchung"
               compact
               options={draftTabs.map((draft) => ({ value: draft.id, label: draft.label }))}
             />

@@ -89,6 +89,9 @@ async function expectReadablePageCanvas() {
 
 async function expectReducedFloatingRadii(surface: ReturnType<Page['locator']>) {
   const radii = await surface.evaluate((element) => {
+    // Full dialogs use the modalHeader.css tokens. Flyouts keep the smaller radii.
+    const isModal = element.classList.contains('modal')
+    const nestedLimit = isModal ? 8 : 6
     const ignoredShapes = '[class*="avatar"], [class*="badge"], [class*="chip"], [class*="dot"], [class*="toggle"], [class*="switch"], [class*="progress"], [class*="color"], [class*="spinner"], [class*="icon"], [role="switch"], input[type="checkbox"], input[type="radio"]'
     const nested = Array.from(element.querySelectorAll('*'))
       .filter((candidate): candidate is HTMLElement => candidate instanceof HTMLElement && candidate.offsetParent !== null)
@@ -104,14 +107,16 @@ async function expectReducedFloatingRadii(surface: ReturnType<Page['locator']>) 
           hasVisibleSurface
         }
       })
-      .filter((candidate) => candidate.hasVisibleSurface && candidate.radius > 6)
+      .filter((candidate) => candidate.hasVisibleSurface && candidate.radius > nestedLimit)
     return {
+      isModal,
       outer: Number.parseFloat(getComputedStyle(element).borderRadius),
       nested
     }
   })
-  expect(radii.outer).toBeLessThanOrEqual(8)
-  expect(radii.nested, 'Visible nested surfaces above 6px').toEqual([])
+  if (radii.isModal) expect(radii.outer).toBe(12)
+  else expect(radii.outer).toBeLessThanOrEqual(8)
+  expect(radii.nested, 'Visible nested surfaces exceeding the surface radius').toEqual([])
 }
 
 test.beforeEach(async () => {
@@ -746,6 +751,7 @@ test('selects a single invoice in a compact flyout before opening recognition', 
   await page.locator('.invoice-split-fab__new').click()
   const uploadFlyout = page.locator('.invoice-single-upload-flyout')
   await expect(uploadFlyout).toBeVisible()
+  await expect(page.locator('.compact-booking-flyout-dismiss--dimmed')).toBeVisible()
   await expectReducedFloatingRadii(uploadFlyout)
   await expect(uploadFlyout).toContainText('Rechnung hier ablegen')
   await expect(page.locator('.local-invoice-scan')).toHaveCount(0)
@@ -760,6 +766,7 @@ test('selects a single invoice in a compact flyout before opening recognition', 
   })
 
   await expect(uploadFlyout).toHaveCount(0)
+  await expect(page.locator('.compact-booking-flyout-dismiss--dimmed')).toHaveCount(0)
   const recognitionDialog = page.locator('.local-invoice-scan')
   await expect(recognitionDialog).toBeVisible()
   await expectReducedFloatingRadii(recognitionDialog)
@@ -775,6 +782,7 @@ test('queues batch invoices in the Submit folder and exposes the review flyout',
   await splitControl.locator('.invoice-split-fab__batch').click()
   const flyout = page.locator('.invoice-batch-flyout')
   await expect(flyout).toBeVisible()
+  await expect(page.locator('.compact-booking-flyout-dismiss--dimmed')).toBeVisible()
   await expectReducedFloatingRadii(flyout)
   await expect(flyout).toContainText('KI-Rechnungsentwürfe')
   await expect(flyout).toContainText('KI-API-Key')
@@ -1125,8 +1133,16 @@ test('parks a compact booking flyout in a tab and restores all entered content',
 
   const flyout = page.locator('.compact-booking-flyout')
   await expect(flyout).toBeVisible()
-  await expect(flyout.getByRole('button', { name: 'Buchungsreiter wechseln' })).toBeVisible()
+  const draftTabs = page.getByLabel('Offene Buchungstabs')
+  const flyoutTabSwitcher = flyout.getByRole('button', { name: 'Buchungsreiter wechseln' })
+  await expect(flyoutTabSwitcher).toHaveCount(0)
+  await expect(draftTabs).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(flyout).toHaveCount(0)
+  await expect(draftTabs).toHaveCount(0)
+  await page.locator('.fab-buchung').click()
   await flyout.getByRole('button', { name: 'Einnahme', exact: true }).click()
+  await expect(flyoutTabSwitcher).toHaveText('#1')
   await flyout.getByPlaceholder('Was wurde gebucht?').fill('Geparkter Reiter-Test')
   await flyout.getByRole('textbox', { name: 'Brutto-Betrag' }).fill('47.50')
   await page.locator('body').dispatchEvent('mousedown')
@@ -1134,23 +1150,23 @@ test('parks a compact booking flyout in a tab and restores all entered content',
   await flyout.getByRole('button', { name: '+ Kommentar', exact: true }).click()
   await flyout.getByRole('textbox', { name: 'Kommentar zur Buchung' }).fill('Dieser optionale Inhalt bleibt erhalten.')
 
-  const draftTabs = page.getByLabel('Offene Buchungstabs')
   const draftTab = draftTabs.locator('.booking-draft-tab').filter({ hasText: 'Geparkter Reiter-Test' })
   await expect(draftTab).toBeVisible()
   expect((await bar.boundingBox())!.height).toBe(barHeight)
   await expect(draftTab).toHaveClass(/booking-draft-tab--active/)
   await page.screenshot({ path: 'test-results/compact-booking-flyout-tabs.png', fullPage: true })
 
-  const flyoutTabSwitcher = flyout.getByRole('button', { name: 'Buchungsreiter wechseln' })
   await expect(flyoutTabSwitcher).toBeVisible()
   await flyout.getByRole('button', { name: 'Neuen Buchungsreiter öffnen' }).click()
   const allDraftTabs = draftTabs.locator('.booking-draft-tab')
-  await expect(allDraftTabs).toHaveCount(2)
-  const secondDraftTab = allDraftTabs.nth(1)
-  await expect(secondDraftTab).toHaveClass(/booking-draft-tab--active/)
+  await expect(allDraftTabs).toHaveCount(1)
+  await expect(flyoutTabSwitcher).toHaveText('Neue Buchung')
   await expect(draftTab).not.toHaveClass(/booking-draft-tab--active/)
   await expect(flyout.locator('.booking-type-fields')).toHaveAttribute('inert', '')
   await flyout.getByRole('button', { name: 'Einnahme', exact: true }).click()
+  await expect(allDraftTabs).toHaveCount(2)
+  const secondDraftTab = allDraftTabs.nth(1)
+  await expect(secondDraftTab).toHaveClass(/booking-draft-tab--active/)
   await expect(flyout.getByPlaceholder('Was wurde gebucht?')).toHaveValue('')
   await expect(flyout.getByRole('textbox', { name: 'Brutto-Betrag' })).toHaveValue('')
 
@@ -1582,6 +1598,8 @@ test('Buchungen Plus shares draft tabs and the expanded editor with detached win
   const plus = page.locator('.bookings-plus')
   await plus.getByRole('button', { name: 'Neue Buchung', exact: true }).click()
   const modal = page.locator('.quick-add-modal')
+  await expect(modal).toBeVisible()
+  await expect(plus.locator('.booking-draft-tab')).toHaveCount(0)
   await modal.getByRole('button', { name: 'Einnahme', exact: true }).click()
   await modal.locator('#quick-add-description').fill('Entwurf Plus und Journal')
   await modal.getByRole('textbox', { name: 'Brutto-Betrag', exact: true }).fill('47.50')

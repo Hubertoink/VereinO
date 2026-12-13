@@ -7,6 +7,13 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [6.5.1] - 2026-12-13
+
+### Behoben
+
+- Ein Buchungsreiter erscheint erst, wenn du eine Buchungsart auswählst, Daten einträgst oder einen Beleg anhängst. Leere Formulare belegen auch nach „Speichern und neu“ keinen Reiter und lösen beim Beenden keine Rückfrage aus.
+- „KI-Buchung“ und „Batch-KI“ dunkeln den Hintergrund beim Öffnen genauso ab wie „Buchung erfassen“.
+
 ## [6.5.0] - 2026-12-13
 
 ### Hinzugefügt

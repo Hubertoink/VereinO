@@ -51,7 +51,14 @@ export default function InvoiceBatchControl({
   paymentAccounts: Array<{ id: number; name: string; kind?: string | null; isActive?: number }>
 }) {
   const sidebarPosition = useSidebarFlyoutPosition(variant === 'sidebar', 390)
-  const renderFlyout = (element: ReactElement) => variant === 'sidebar' ? createPortal(element, document.body) : element
+  const renderFlyout = (element: ReactElement) => {
+    const backdrop = <div className={`compact-booking-flyout-dismiss compact-booking-flyout-dismiss--dimmed invoice-backdrop--${variant}`} aria-hidden="true" />
+    // The floating action cluster can be translated, which would contain a fixed backdrop.
+    return <>
+      {variant === 'inline' ? backdrop : createPortal(backdrop, document.body)}
+      {variant === 'sidebar' ? createPortal(element, document.body) : element}
+    </>
+  }
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const singleInputRef = useRef<HTMLInputElement | null>(null)

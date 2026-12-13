@@ -44,7 +44,7 @@ type QA = {
 
 type QuickAddDraft = {
     id: string
-    sequence: number
+    sequence?: number
     qa: QA
     files: File[]
     detached?: boolean
@@ -60,6 +60,25 @@ type OpenQuickAddOptions = { detached?: boolean; showModal?: boolean; kind?: 'bo
 
 function createDraftId() {
     return `draft-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+// Type, sphere, mode and VAT can all come from the last saved booking.
+function hasDraftContent({ qa, files, invoiceState, invoiceBatchJobId }: QuickAddDraft) {
+    return Boolean(
+        qa.bookingTypeSelected || files.length || invoiceState || invoiceBatchJobId ||
+        qa.date || qa.description.trim() || qa.note?.trim() || qa.counterparty?.trim() ||
+        qa.grossAmount != null || qa.netAmount != null || qa.primaryClassificationValueId ||
+        qa.partyId || qa.paymentAccountId || qa.paymentMethod || qa.bankTransactionId ||
+        qa.transferFromAccountId || qa.transferToAccountId || qa.tags?.length ||
+        qa.budgetId || qa.earmarkId || qa.budgets?.length || qa.earmarksAssigned?.length
+    )
+}
+
+function assignTabNumber(draft: QuickAddDraft, drafts: QuickAddDraft[]): QuickAddDraft {
+    if (!hasDraftContent(draft)) return { ...draft, sequence: undefined }
+    if (draft.sequence) return draft
+    const sequence = drafts.reduce((max, entry) => Math.max(max, entry.sequence ?? 0), 0) + 1
+    return { ...draft, sequence }
 }
 
 /** Read user booking habits from localStorage */
@@ -137,7 +156,7 @@ export function useQuickAdd(
     const [activeDraftId, setActiveDraftId] = useState<string | null>(null)
     const activeDraftIdRef = useRef<string | null>(null)
     const savingDraftIdsRef = useRef(new Set<string>())
-    const nextSequenceRef = useRef(1)
+    const bookingDrafts = useMemo(() => drafts.filter(draft => draft.sequence != null), [drafts])
 
     useEffect(() => {
         activeDraftIdRef.current = activeDraftId
@@ -192,7 +211,6 @@ export function useQuickAdd(
         const showModal = options?.showModal ?? !detached
         const draft: QuickAddDraft = {
             id: createDraftId(),
-            sequence: nextSequenceRef.current++,
             qa: { ...(initial?.qa ?? makeDefaults()), bookingTypeSelected: initial?.qa?.bookingTypeSelected ?? false },
             files: initial?.files ?? [],
             detached,
@@ -201,7 +219,10 @@ export function useQuickAdd(
             invoiceGuidance: initial?.invoiceGuidance,
             invoiceBatchJobId: initial?.invoiceBatchJobId
         }
-        setDrafts((prev) => draftTabsEnabled ? [...prev, draft] : [draft])
+        setDrafts((prev) => {
+            const retained = draftTabsEnabled ? prev : []
+            return [...retained, assignTabNumber(draft, retained)]
+        })
         setActiveDraftId(showModal ? draft.id : null)
         setQuickAdd(showModal)
         return draft
@@ -209,7 +230,7 @@ export function useQuickAdd(
 
     const reopenDraft = useCallback((draftId: string) => {
         const draft = drafts.find((entry) => entry.id === draftId)
-        if (draft?.detached) return
+        if (!draft || draft.detached) return
         setActiveDraftId(draftId)
         setQuickAdd(true)
     }, [drafts])
@@ -261,7 +282,7 @@ export function useQuickAdd(
             const qa = patch.qa
                 ? { ...patch.qa, bookingTypeSelected: patch.qa.bookingTypeSelected ?? draft.qa.bookingTypeSelected ?? false }
                 : draft.qa
-            return { ...draft, ...patch, qa }
+            return assignTabNumber({ ...draft, ...patch, qa }, prev)
         }))
     }, [])
 
@@ -272,26 +293,25 @@ export function useQuickAdd(
     }, [])
 
     useEffect(() => {
-        if (draftTabsEnabled || quickAdd || drafts.length === 0) return
-        setDrafts([])
-        setActiveDraftId(null)
-    }, [draftTabsEnabled, drafts.length, quickAdd])
+        if (!draftTabsEnabled && !quickAdd && drafts.length > 0) {
+            setDrafts([])
+            setActiveDraftId(null)
+            return
+        }
+        // Empty editors only need to live while their window is open.
+        const keep = (draft: QuickAddDraft) =>
+            (quickAdd && draft.id === activeDraftId) || draft.detached || draft.sequence != null
+        if (activeDraft && !keep(activeDraft)) setActiveDraftId(null)
+        if (drafts.some(draft => !keep(draft))) setDrafts(prev => prev.filter(keep))
+    }, [activeDraft, activeDraftId, draftTabsEnabled, drafts, quickAdd])
 
     const setQa = useCallback((nextQa: QA) => {
-        if (!activeDraftId) return
-        setDrafts((prev) => prev.map((draft) => (
-            draft.id === activeDraftId ? { ...draft, qa: {
-                ...nextQa, bookingTypeSelected: nextQa.bookingTypeSelected ?? draft.qa.bookingTypeSelected ?? false
-            } } : draft
-        )))
-    }, [activeDraftId])
+        if (activeDraftId) updateDraft(activeDraftId, { qa: nextQa })
+    }, [activeDraftId, updateDraft])
 
     const setFiles = useCallback((nextFiles: File[]) => {
-        if (!activeDraftId) return
-        setDrafts((prev) => prev.map((draft) => (
-            draft.id === activeDraftId ? { ...draft, files: nextFiles } : draft
-        )))
-    }, [activeDraftId])
+        if (activeDraftId) updateDraft(activeDraftId, { files: nextFiles })
+    }, [activeDraftId, updateDraft])
 
     function onDropFiles(fileList: FileList | null) {
         if (!fileList) return
@@ -465,9 +485,8 @@ export function useQuickAdd(
             trackBookingHabit(activeDraft.qa.type, (activeDraft.qa as any).mode)
             const saveMode: QuickAddAfterSave = mode === 'default' ? afterSaveDefault : mode
             if (saveMode === 'new') {
-                const nextDraft: QuickAddDraft = {
+                const nextDraft = {
                     id: createDraftId(),
-                    sequence: nextSequenceRef.current++,
                     qa: makeNextDefaults(activeDraft.qa),
                     files: []
                 }
@@ -581,7 +600,7 @@ export function useQuickAdd(
         onDropFiles,
         openQuickAdd,
         parkQuickAdd,
-        bookingDrafts: drafts,
+        bookingDrafts,
         activeDraftId,
         reopenDraft,
         closeDraft,
@@ -590,7 +609,7 @@ export function useQuickAdd(
         dockAndOpenDraft,
         updateDraft,
         clearDrafts,
-        hasOpenDrafts: draftTabsEnabled && drafts.length > 0
+        hasOpenDrafts: draftTabsEnabled && bookingDrafts.length > 0
     }
 }
 

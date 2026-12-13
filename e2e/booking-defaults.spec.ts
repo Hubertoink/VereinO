@@ -15,7 +15,12 @@ test.beforeAll(async () => {
           <output id="type">{hook.quickAdd ? hook.qa.type : 'closed'}</output>
           <output id="date">{hook.quickAdd ? hook.qa.date : 'closed'}</output>
           <output id="type-selected">{String(hook.qa.bookingTypeSelected)}</output>
+          <output id="tabs">{hook.bookingDrafts.map(draft => draft.sequence).join(',')}</output>
+          <output id="has-drafts">{String(hook.hasOpenDrafts)}</output>
           <button id="new" onClick={() => hook.openQuickAdd()}>Neu</button>
+          <button id="detach" onClick={() => { window.detached = hook.openQuickAdd(undefined, { detached: true }) }}>Neues Fenster</button>
+          <button id="sync" onClick={() => hook.updateDraft(window.detached.id, { qa: { ...window.detached.qa, bookingTypeSelected: true } })}>Synchronisieren</button>
+          <button id="attach" onClick={() => hook.setFiles([new File(['test'], 'Beleg.pdf')])}>Anhang</button>
           <button id="configure" onClick={() => hook.setQa({ ...hook.qa, bookingTypeSelected: true, date: '2026-09-09', type: window.nextType, mode: 'GROSS', grossAmount: 350, paymentAccountId: 1, transferFromAccountId: 1, transferToAccountId: 2, budgets: window.nextType === 'INTERNAL' ? [{ budgetId: 1, amount: -350 }, { budgetId: 2, amount: 350 }] : [] })}>Ausfüllen</button>
           <button id="prefill" onClick={() => hook.openQuickAdd({ qa: { date: '2026-09-09', type: 'OUT', sphere: 'IDEELL', mode: 'GROSS', grossAmount: 75, vatRate: 0, description: 'Vorbelegt', paymentAccountId: 1 } })}>Vorbelegen</button>
           <button id="save" onClick={() => hook.onQuickSave()}>Speichern</button>
@@ -53,6 +58,30 @@ for (const type of ['IN', 'OUT', 'TRANSFER', 'INTERNAL']) {
   })
 }
 
+test('only entered data and attachments count as open booking tabs', async ({ page }) => {
+  await page.locator('#new').click()
+  await page.locator('#cancel').click()
+  await page.locator('#new').click()
+  await expect(page.locator('#tabs')).toBeEmpty()
+  await expect(page.locator('#has-drafts')).toHaveText('false')
+  await page.locator('#attach').click()
+  await expect(page.locator('#tabs')).toHaveText('1')
+  await expect(page.locator('#has-drafts')).toHaveText('true')
+  await page.locator('#new').click()
+  await expect(page.locator('#tabs')).toHaveText('1')
+  await page.locator('#prefill').click()
+  await expect(page.locator('#tabs')).toHaveText('1,2')
+})
+
+test('a blank detached window only takes a number after its first input', async ({ page }) => {
+  await page.locator('#detach').click()
+  await expect(page.locator('#has-drafts')).toHaveText('false')
+  await page.locator('#prefill').click()
+  await expect(page.locator('#tabs')).toHaveText('1')
+  await page.locator('#sync').click()
+  await expect(page.locator('#tabs')).toHaveText('2,1')
+})
+
 test('a new draft requires an explicitly chosen date, including after saving', async ({ page }) => {
   await page.locator('#new').click()
   await expect(page.locator('#date')).toBeEmpty()
@@ -61,6 +90,8 @@ test('a new draft requires an explicitly chosen date, including after saving', a
   await page.evaluate(() => { (window as any).nextType = 'IN' })
   await page.locator('#configure').click()
   await page.locator('#save-new').click()
+  await expect(page.locator('#has-drafts')).toHaveText('false')
+  await expect(page.locator('#tabs')).toBeEmpty()
   await expect(page.locator('#type-selected')).toHaveText('false')
   await expect(page.locator('#type')).toHaveText('IN')
   await expect(page.locator('#date')).toBeEmpty()

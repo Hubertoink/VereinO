@@ -1244,11 +1244,13 @@ function AppInner() {
       }
       const desc = draft.qa.description.trim()
       const dateLabel = fmtDate(draft.qa.date)
+      const label = desc ? [desc, dateLabel].filter(Boolean).join(' · ') : [dateLabel, `#${draft.sequence}`].filter(Boolean).join(' · ')
+      const title = desc ? label : [dateLabel, `Entwurf ${draft.sequence}`].filter(Boolean).join(' · ')
       return {
         id: draft.id,
         type: draft.qa.type,
-        label: desc ? `${desc} · ${dateLabel}` : `${dateLabel} · #${draft.sequence}`,
-        title: `${desc ? `${desc} · ${dateLabel}` : `${dateLabel} · Entwurf ${draft.sequence}`}${draft.detached ? ' · abgedockt' : ''}`,
+        label,
+        title: `${title}${draft.detached ? ' · abgedockt' : ''}`,
         isActive: draft.id === activeDraftId && quickAdd,
         isDetached: !!draft.detached
       }
